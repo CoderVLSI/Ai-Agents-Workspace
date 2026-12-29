@@ -16,8 +16,10 @@ An interactive 3D studio office showcasing three AI coding agents working side-b
 
 ## Quick Start
 
-### 1. Windows Standalone Executable (`v1.0.0`)
-Download **`AIAgents3DOffice.exe`** (x86-64, embedded icon & PCK, ~104.5 MiB) and **`README_WINDOWS.txt`** from the [**v1.0.0 GitHub Release**](https://github.com/CoderVLSI/Ai-Agents-Workspace/releases/tag/v1.0.0).
+### 1. Windows Standalone Executable
+`AIAgents3DOffice.exe` (x86-64, embedded PCK & multi-resolution icon, **104.53 MiB**) exceeds GitHub's 100 MiB branch file limit, so it is published via **GitHub Releases** instead of being committed directly to `main`:
+- **GitHub Actions (recommended):** Run the [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml) workflow manually (`Actions → Release Windows EXE → Run workflow`) or push a `v*` tag (e.g. `git tag v1.0.0 && git push origin v1.0.0`) to build and attach `AIAgents3DOffice.exe` and `README_WINDOWS.txt` to a GitHub Release automatically.
+- **Local build:** Export with Godot 4.8-stable using `godot4 --headless --path godot --export-release "Windows Desktop" ../dist/AIAgents3DOffice.exe` (see [Godot 4.8 Project](#3-godot-48-project) below).
 - Runs standalone out-of-the-box with built-in telemetry defaults.
 - **Controls:** Mouse orbit / pan / zoom, `0` Overview, `1` Antigravity, `2` Codex, `3` Claude, `4` Wall Hub, `I` Task Inspector drawer, `R` Reset camera, `H` Toggle HUD.
 - *(Optional)* Launch `bridge\start_telemetry_windows.bat` to drive live animated status updates from Python into both Godot and the Web Viewer.

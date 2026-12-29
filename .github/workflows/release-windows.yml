@@ -1,0 +1,99 @@
+name: Release Windows EXE
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag to create or update (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: '4.8-stable'
+  GODOT_TEMPLATE_DIR: '4.8.stable'
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Godot 4.8-stable editor & Windows export templates
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATE_DIR}"
+
+          curl -fSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d "$HOME/.local/share/godot"
+          chmod +x "$HOME/.local/share/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
+          ln -sf "$HOME/.local/share/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/.local/bin/godot4"
+          rm -f /tmp/godot.zip
+
+          curl -fSL -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          python3 - <<'PY'
+          import os, shutil, zipfile
+          dest = os.path.expanduser("~/.local/share/godot/export_templates/4.8.stable")
+          want = {
+              "templates/windows_release_x86_64.exe",
+              "templates/windows_debug_x86_64.exe",
+              "templates/windows_release_x86_64_console.exe",
+              "templates/windows_debug_x86_64_console.exe",
+              "templates/version.txt",
+          }
+          with zipfile.ZipFile("/tmp/templates.tpz") as z:
+              for name in z.namelist():
+                  if name in want:
+                      with z.open(name) as src, open(os.path.join(dest, os.path.basename(name)), "wb") as dst:
+                          shutil.copyfileobj(src, dst)
+          PY
+          rm -f /tmp/templates.tpz
+
+      - name: Import Godot assets & export Windows x64 EXE
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          "$HOME/.local/bin/godot4" --headless --path godot --import
+          "$HOME/.local/bin/godot4" --headless --path godot --export-release "Windows Desktop" ../dist/AIAgents3DOffice.exe
+          ls -lh dist/AIAgents3DOffice.exe dist/README_WINDOWS.txt
+
+      - name: Resolve release tag
+        id: release_tag
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          name: "AI Agents 3D Office ${{ steps.release_tag.outputs.tag }} (Windows x64)"
+          body: |
+            Standalone Windows x86-64 release of **AI Agents 3D Office** (Godot 4.8-stable, embedded PCK & multi-resolution app icon).
+
+            ### Highlights
+            - Interactive 3D studio with **Antigravity (Google)**, **Codex (OpenAI)**, and **Claude (Anthropic)** workstations + central wall hub
+            - Live animated PC monitors, task graphs, reasoning traces, sparklines, and terminal streams
+            - Works standalone out-of-the-box with built-in telemetry defaults (optional live bridge via `bridge\start_telemetry_windows.bat`)
+
+            ### Controls
+            - **Mouse:** Drag to orbit, middle/right-drag to pan, scroll to zoom
+            - **Camera presets:** `0` Overview, `1` Antigravity, `2` Codex, `3` Claude, `4` Wall Hub
+            - **UI:** `I` Task Inspector drawer, `H` Toggle HUD, `R` Reset camera
+
+            See `README_WINDOWS.txt` for full details.
+          files: |
+            dist/AIAgents3DOffice.exe
+            dist/README_WINDOWS.txt
