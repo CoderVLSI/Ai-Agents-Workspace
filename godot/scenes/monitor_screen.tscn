@@ -1,0 +1,307 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/sparkline_control.gd" id="1_spark"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_bg"]
+bg_color = Color(0.0627451, 0.105882, 0.176471, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0, 0.831373, 1, 0.4)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_card"]
+content_margin_left = 14.0
+content_margin_top = 10.0
+content_margin_right = 14.0
+content_margin_bottom = 10.0
+bg_color = Color(0.09, 0.125, 0.19, 0.92)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.08)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_term"]
+content_margin_left = 14.0
+content_margin_top = 8.0
+content_margin_right = 14.0
+content_margin_bottom = 8.0
+bg_color = Color(0.035, 0.05, 0.08, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.09)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_prog_bg"]
+bg_color = Color(1, 1, 1, 0.1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[node name="MonitorScreen" type="Control"]
+custom_minimum_size = Vector2(1024, 576)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1024.0
+offset_bottom = 576.0
+
+[node name="RootBG" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBox_bg")
+
+[node name="AccentTopStrip" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 5.0
+grow_horizontal = 2
+color = Color(0, 0.831373, 1, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderBar" type="Panel" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_card")
+
+[node name="HBox" type="HBoxContainer" parent="Margin/VBox/HeaderBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_right = -12.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="Dots" type="Label" parent="Margin/VBox/HeaderBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.65, 0.78, 0.9)
+theme_override_font_sizes/font_size = 14
+text = "● ● ●"
+
+[node name="TitleLabel" type="Label" parent="Margin/VBox/HeaderBar/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.35, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "ANTIGRAVITY  //  GOOGLE"
+clip_text = true
+
+[node name="FileLabel" type="Label" parent="Margin/VBox/HeaderBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.87, 0.95, 0.95)
+theme_override_font_sizes/font_size = 17
+text = "●  main_office.tscn"
+
+[node name="ModelLabel" type="Label" parent="Margin/VBox/HeaderBar/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.68, 0.78, 0.95)
+theme_override_font_sizes/font_size = 16
+text = "Gemini 2.5 Pro"
+
+[node name="StatusBadge" type="Label" parent="Margin/VBox/HeaderBar/HBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "  WORKING  "
+vertical_alignment = 1
+
+[node name="TaskCard" type="PanelContainer" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_card")
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/TaskCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TaskLabel" type="Label" parent="Margin/VBox/TaskCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 26
+text = "Synthesizing 3D studio scene graph & multi-agent telemetry bridge"
+autowrap_mode = 2
+
+[node name="Meters" type="HBoxContainer" parent="Margin/VBox/TaskCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="ProgBox" type="HBoxContainer" parent="Margin/VBox/TaskCard/VBox/Meters"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="ProgTag" type="Label" parent="Margin/VBox/TaskCard/VBox/Meters/ProgBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.68, 0.78, 1)
+theme_override_font_sizes/font_size = 16
+text = "TASK"
+
+[node name="ProgressBar" type="ProgressBar" parent="Margin/VBox/TaskCard/VBox/Meters/ProgBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("StyleBox_prog_bg")
+value = 74.0
+show_percentage = false
+
+[node name="ProgressVal" type="Label" parent="Margin/VBox/TaskCard/VBox/Meters/ProgBox"]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "74%"
+horizontal_alignment = 2
+
+[node name="CpuBox" type="HBoxContainer" parent="Margin/VBox/TaskCard/VBox/Meters"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="CpuTag" type="Label" parent="Margin/VBox/TaskCard/VBox/Meters/CpuBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.68, 0.78, 1)
+theme_override_font_sizes/font_size = 16
+text = "LOAD"
+
+[node name="CpuBar" type="ProgressBar" parent="Margin/VBox/TaskCard/VBox/Meters/CpuBox"]
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("StyleBox_prog_bg")
+value = 68.0
+show_percentage = false
+
+[node name="CpuVal" type="Label" parent="Margin/VBox/TaskCard/VBox/Meters/CpuBox"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.9, 0.98, 1)
+theme_override_font_sizes/font_size = 17
+text = "68% CPU"
+horizontal_alignment = 2
+
+[node name="ContentSplit" type="BoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="CodePanel" type="PanelContainer" parent="Margin/VBox/ContentSplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBox_term")
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/ContentSplit/CodePanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CodeHeader" type="Label" parent="Margin/VBox/ContentSplit/CodePanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.67, 0.78, 1)
+theme_override_font_sizes/font_size = 14
+text = "ACTIVE BUFFER / DIFF"
+
+[node name="CodeText" type="RichTextLabel" parent="Margin/VBox/ContentSplit/CodePanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 20
+theme_override_font_sizes/bold_font_size = 20
+theme_override_font_sizes/mono_font_size = 20
+bbcode_enabled = true
+text = "01  loading code snippet..."
+scroll_active = false
+
+[node name="SidePanel" type="PanelContainer" parent="Margin/VBox/ContentSplit"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBox_card")
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/ContentSplit/SidePanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PipelineText" type="RichTextLabel" parent="Margin/VBox/ContentSplit/SidePanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 22
+theme_override_font_sizes/bold_font_size = 22
+bbcode_enabled = true
+text = "Task pipeline loading..."
+scroll_active = false
+
+[node name="SparkHeader" type="Label" parent="Margin/VBox/ContentSplit/SidePanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.67, 0.78, 1)
+theme_override_font_sizes/font_size = 14
+text = "THROUGHPUT / CPU SPARKLINE"
+
+[node name="Sparkline" type="Control" parent="Margin/VBox/ContentSplit/SidePanel/VBox"]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+script = ExtResource("1_spark")
+
+[node name="TerminalPanel" type="PanelContainer" parent="Margin/VBox"]
+custom_minimum_size = Vector2(0, 152)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_term")
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/TerminalPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TermHeader" type="Label" parent="Margin/VBox/TerminalPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.58, 0.67, 0.78, 1)
+theme_override_font_sizes/font_size = 14
+text = "LIVE AGENT TERMINAL"
+
+[node name="TerminalText" type="RichTextLabel" parent="Margin/VBox/TerminalPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 19
+theme_override_font_sizes/mono_font_size = 19
+bbcode_enabled = true
+text = "$ initializing agent console..."
+scroll_following = true
+
+[node name="FooterLabel" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.52, 0.6, 0.72, 0.9)
+theme_override_font_sizes/font_size = 14
+text = "PRIMARY IDE   |   LIVE BRIDGE   |   00:00:00"
+horizontal_alignment = 2

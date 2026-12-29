@@ -1,0 +1,1582 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B1020" />
+  <meta name="description" content="Interactive 3D AI Agents Office viewer powered by Blender GLBs, Three.js, and live agent telemetry." />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <title>AI Agents 3D Office — Live Studio Viewer</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(16, 22, 31, 0.78);
+      --panel-strong: rgba(15, 20, 29, 0.92);
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --anti: #00d4ff;
+      --anti2: #4285f4;
+      --anti3: #7c5cff;
+      --codex: #34e5a4;
+      --codex2: #10a37f;
+      --claude: #c97a57;
+      --claude2: #ffb969;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    canvas { display: block; outline: none; }
+
+    /* Top-left brand badge */
+    .hud-brand {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .brand-dots { display: flex; gap: 5px; }
+    .brand-dots span {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: block;
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      margin-top: 2px;
+    }
+
+    /* Top-right status pills & drawer toggle */
+    .hud-top-right {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill-btn, .agent-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .pill-btn:hover, .agent-chip:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.36);
+      background: rgba(28, 37, 52, 0.9);
+    }
+    .pill-btn.active {
+      border-color: var(--anti);
+      box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.35), 0 6px 18px rgba(0, 212, 255, 0.18);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex: none;
+    }
+    .dot.pulse {
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+
+    /* Bottom camera preset dock */
+    .hud-dock {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+    }
+    .cam-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+    .cam-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .cam-btn.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    .cam-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text);
+    }
+
+    /* Task editor drawer */
+    .drawer {
+      position: fixed;
+      top: 68px;
+      right: 16px;
+      bottom: 78px;
+      width: 332px;
+      max-width: calc(100vw - 32px);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel-strong);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      transform: translateX(calc(100% + 28px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      overflow: hidden;
+    }
+    .drawer.open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .drawer-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .drawer-head h2 {
+      margin: 0;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .drawer-close {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .drawer-close:hover { color: var(--text); background: rgba(255,255,255,0.08); }
+    .drawer-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+    .agent-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .agent-tab {
+      padding: 7px 6px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.14s ease;
+    }
+    .agent-tab.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    input[type="text"], textarea, select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(8, 12, 18, 0.72);
+      color: var(--text);
+      font-size: 12.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    textarea { resize: vertical; min-height: 54px; }
+    input[type="text"]:focus, textarea:focus, select:focus {
+      border-color: var(--anti);
+    }
+    input[type="range"] { width: 100%; accent-color: var(--anti); }
+    .range-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .range-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--text);
+      font-size: 11px;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #00d4ff, #4285f4);
+      color: #06131f;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+      transition: filter 0.15s ease, transform 0.12s ease;
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .save-msg {
+      font-size: 11px;
+      min-height: 15px;
+      color: var(--codex);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .drawer-meta {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Loading & status toast */
+    .load-status {
+      position: fixed;
+      bottom: 82px;
+      left: 16px;
+      z-index: 20;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      backdrop-filter: blur(12px);
+      max-width: 340px;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- Top-left Brand HUD -->
+  <div class="hud-brand">
+    <div class="brand-dots">
+      <span style="background: var(--anti)"></span>
+      <span style="background: var(--codex)"></span>
+      <span style="background: var(--claude)"></span>
+    </div>
+    <div>
+      <div class="brand-title">AI Agents Studio</div>
+      <div class="brand-sub" id="sync-label">Connecting /api/status...</div>
+    </div>
+  </div>
+
+  <!-- Top-right Live Agent Chips + Drawer Toggle -->
+  <div class="hud-top-right">
+    <button class="agent-chip" data-cam="antigravity" title="Focus Antigravity">
+      <span class="dot" id="dot-antigravity" style="background: var(--anti)"></span>
+      <span>Antigravity</span>
+    </button>
+    <button class="agent-chip" data-cam="codex" title="Focus Codex">
+      <span class="dot" id="dot-codex" style="background: var(--codex)"></span>
+      <span>Codex</span>
+    </button>
+    <button class="agent-chip" data-cam="claude" title="Focus Claude">
+      <span class="dot" id="dot-claude" style="background: var(--claude)"></span>
+      <span>Claude</span>
+    </button>
+    <button class="pill-btn" id="btn-drawer" title="Open Live Task Editor (E)">
+      <span>Task Editor</span>
+    </button>
+  </div>
+
+  <!-- Bottom Camera Dock -->
+  <div class="hud-dock" id="cam-dock">
+    <button class="cam-btn active" data-cam="overview"><span class="cam-key">0</span>Overview</button>
+    <button class="cam-btn" data-cam="antigravity"><span class="cam-key">1</span>Antigravity</button>
+    <button class="cam-btn" data-cam="codex"><span class="cam-key">2</span>Codex</button>
+    <button class="cam-btn" data-cam="claude"><span class="cam-key">3</span>Claude</button>
+    <button class="cam-btn" data-cam="hub"><span class="cam-key">4</span>Wall Hub</button>
+  </div>
+
+  <!-- Loading / Diagnostics Pill -->
+  <div class="load-status" id="load-status">Initializing WebGL studio...</div>
+
+  <!-- Collapsible Live Task Editor Drawer -->
+  <aside class="drawer" id="drawer">
+    <div class="drawer-head">
+      <h2>Live Task Editor</h2>
+      <button class="drawer-close" id="btn-close-drawer" aria-label="Close">&times;</button>
+    </div>
+    <div class="drawer-body">
+      <div class="agent-tabs">
+        <button class="agent-tab active" data-edit="antigravity" style="border-color: rgba(0,212,255,0.55)">Antigravity</button>
+        <button class="agent-tab" data-edit="codex">Codex</button>
+        <button class="agent-tab" data-edit="claude">Claude</button>
+      </div>
+
+      <label class="field">
+        Status
+        <select id="edit-status">
+          <option value="working">working</option>
+          <option value="thinking">thinking</option>
+          <option value="idle">idle</option>
+        </select>
+      </label>
+
+      <label class="field">
+        Current Task
+        <textarea id="edit-task" rows="2"></textarea>
+      </label>
+
+      <label class="field">
+        Active File
+        <input type="text" id="edit-file" />
+      </label>
+
+      <label class="field">
+        <div class="range-row">
+          <span>Progress</span>
+          <span class="range-val" id="edit-progress-val">74%</span>
+        </div>
+        <input type="range" id="edit-progress" min="0" max="100" value="74" />
+      </label>
+
+      <label class="field">
+        Append Terminal Log Line
+        <input type="text" id="edit-log" placeholder="[INFO] pushed live from 3D viewer" />
+      </label>
+
+      <button class="btn-primary" id="btn-push">Push Live Update → POST /api/status</button>
+      <div class="save-msg" id="save-msg"></div>
+
+      <div class="drawer-meta" id="drawer-meta">
+        Waiting for telemetry snapshot...
+      </div>
+    </div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // -------------------------------------------------------------------------
+    // 1. Art Bible Coordinates & Shared Contract (docs/art_bible.md)
+    // -------------------------------------------------------------------------
+    const WORKSTATIONS = {
+      antigravity: {
+        deskGlb: '/assets/models/workstation_antigravity.glb',
+        agentGlb: '/assets/models/agent_antigravity.glb',
+        pos: new THREE.Vector3(-3.2, 0.0, -0.7),
+        yaw: 0.35,
+        agentLocalOffset: new THREE.Vector3(0.0, 0.0, 0.66),
+        lightColor: 0x00d4ff,
+        accent: '#00D4FF',
+        secondary: '#4285F4',
+        tertiary: '#7C5CFF',
+        bgTop: '#0C1525',
+        bgBot: '#101B2D',
+        surface: '#14233A',
+        border: '#326094',
+        text: '#F2F5F9',
+        muted: '#8FAED2',
+        mainMesh: 'Screen_Antigravity_Main',
+        sideMesh: 'Screen_Antigravity_Side',
+      },
+      codex: {
+        deskGlb: '/assets/models/workstation_codex.glb',
+        agentGlb: '/assets/models/agent_codex.glb',
+        pos: new THREE.Vector3(0.0, 0.0, -1.6),
+        yaw: 0.0,
+        agentLocalOffset: new THREE.Vector3(0.0, 0.0, 0.66),
+        lightColor: 0x34e5a4,
+        accent: '#34E5A4',
+        secondary: '#10A37F',
+        tertiary: '#86F2C9',
+        bgTop: '#0B1110',
+        bgBot: '#0F1616',
+        surface: '#141D1C',
+        border: '#2C5244',
+        text: '#E8F7F0',
+        muted: '#8CAEA0',
+        mainMesh: 'Screen_Codex_Main',
+        sideMesh: 'Screen_Codex_Side',
+      },
+      claude: {
+        deskGlb: '/assets/models/workstation_claude.glb',
+        agentGlb: '/assets/models/agent_claude.glb',
+        pos: new THREE.Vector3(3.2, 0.0, -0.7),
+        yaw: -0.35,
+        agentLocalOffset: new THREE.Vector3(0.0, 0.0, 0.66),
+        lightColor: 0xffb969,
+        accent: '#C97A57',
+        secondary: '#FFB969',
+        tertiary: '#EFE7DA',
+        bgTop: '#1C1410',
+        bgBot: '#261C16',
+        surface: '#2E221B',
+        border: '#764F3C',
+        text: '#F7EFE4',
+        muted: '#C4A694',
+        mainMesh: 'Screen_Claude_Main',
+        sideMesh: 'Screen_Claude_Side',
+      },
+    };
+
+    const CAMERA_PRESETS = {
+      overview: {
+        pos: new THREE.Vector3(0.0, 5.2, 8.8),
+        target: new THREE.Vector3(0.0, 1.1, -1.2),
+      },
+      antigravity: {
+        pos: new THREE.Vector3(-2.05, 1.55, 1.05),
+        target: new THREE.Vector3(-3.25, 1.02, -0.78),
+      },
+      codex: {
+        pos: new THREE.Vector3(0.85, 1.58, 0.35),
+        target: new THREE.Vector3(0.05, 1.05, -1.75),
+      },
+      claude: {
+        pos: new THREE.Vector3(3.1, 1.56, 1.38),
+        target: new THREE.Vector3(3.18, 1.04, -0.82),
+      },
+      hub: {
+        pos: new THREE.Vector3(0.0, 1.95, -0.6),
+        target: new THREE.Vector3(0.0, 1.85, -4.3),
+      },
+    };
+
+    // -------------------------------------------------------------------------
+    // 2. Three.js Scene, Renderer, IBL & Studio Lighting
+    // -------------------------------------------------------------------------
+    const container = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x161b24);
+    scene.fog = new THREE.FogExp2(0x161b24, 0.022);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
+    scene.environmentIntensity = 0.55;
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 80);
+    camera.position.copy(CAMERA_PRESETS.overview.pos);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.075;
+    controls.minDistance = 0.9;
+    controls.maxDistance = 20;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.target.copy(CAMERA_PRESETS.overview.target);
+    controls.update();
+
+    // Lighting balanced per docs/art_bible.md
+    const hemi = new THREE.HemisphereLight(0xf3efe8, 0x2a2f3a, 0.95);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.85);
+    keyLight.position.set(5.5, 9.2, 6.4);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 28;
+    const d = 8.5;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const fillLeft = new THREE.DirectionalLight(0xbfd8ff, 0.55);
+    fillLeft.position.set(-7.5, 4.5, 2.0);
+    scene.add(fillLeft);
+
+    const fillRight = new THREE.DirectionalLight(0xffe1c2, 0.45);
+    fillRight.position.set(7.5, 3.8, -1.5);
+    scene.add(fillRight);
+
+    // Subtle per-desk colored accent lights
+    for (const [id, cfg] of Object.entries(WORKSTATIONS)) {
+      const pLight = new THREE.PointLight(cfg.lightColor, 1.5, 5.2, 1.8);
+      pLight.position.set(cfg.pos.x, 1.05, cfg.pos.z + 0.15);
+      pLight.name = `AccentLight_${id}`;
+      scene.add(pLight);
+    }
+
+    // Back hub subtle wash
+    const hubLight = new THREE.PointLight(0xa5d8ff, 1.2, 6.5, 1.6);
+    hubLight.position.set(0, 1.9, -3.5);
+    scene.add(hubLight);
+
+    // -------------------------------------------------------------------------
+    // 3. Live Canvas2D Monitor Texture System
+    // -------------------------------------------------------------------------
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const screenTargets = new Map(); // meshName -> { mesh, canvas, ctx, tex, kind, agentId, isPortrait }
+
+    function createCanvasSurface(w, h) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.flipY = false; // glTF upright UV convention
+      tex.anisotropy = Math.min(8, maxAniso);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      return { canvas, ctx, tex };
+    }
+
+    function detectIsPortrait(mesh) {
+      if (!mesh.geometry) return false;
+      mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox;
+      if (!box) return false;
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const horiz = Math.max(size.x, size.z);
+      return size.y > horiz * 1.15;
+    }
+
+    function bindScreenMesh(root, meshName, kind, agentId) {
+      let found = null;
+      root.traverse((obj) => {
+        if (!found && obj.isMesh && obj.name === meshName) {
+          found = obj;
+        }
+      });
+      if (!found) {
+        // Check parent node name in case glTF nests primitive mesh under named node
+        root.traverse((obj) => {
+          if (!found && obj.name === meshName) {
+            obj.traverse((child) => {
+              if (!found && child.isMesh) found = child;
+            });
+          }
+        });
+      }
+      if (!found) return false;
+
+      let w = 1024, h = 576, isPortrait = false;
+      if (kind === 'hub') {
+        w = 1280; h = 512;
+      } else if (kind === 'side') {
+        isPortrait = meshName === 'Screen_Codex_Side' || detectIsPortrait(found);
+        w = isPortrait ? 576 : 1024;
+        h = isPortrait ? 1024 : 576;
+      }
+
+      const { canvas, ctx, tex } = createCanvasSurface(w, h);
+      found.material = new THREE.MeshStandardMaterial({
+        map: tex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: tex,
+        emissiveIntensity: 0.88,
+        roughness: 0.18,
+        metalness: 0.02,
+      });
+      screenTargets.set(meshName, { mesh: found, canvas, ctx, tex, kind, agentId, isPortrait });
+      return true;
+    }
+
+    // Canvas drawing helpers
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+
+    function clipText(ctx, text, maxW) {
+      const s = String(text ?? '');
+      if (ctx.measureText(s).width <= maxW) return s;
+      let out = s;
+      while (out.length > 0 && ctx.measureText(out + '...').width > maxW) {
+        out = out.slice(0, -1);
+      }
+      return out + '...';
+    }
+
+    function wrapText(ctx, text, maxW, maxLines = 2) {
+      const words = String(text ?? '').split(/\s+/).filter(Boolean);
+      const lines = [];
+      let cur = words[0] || '';
+      for (let i = 1; i < words.length; i++) {
+        const next = cur + ' ' + words[i];
+        if (ctx.measureText(next).width <= maxW) {
+          cur = next;
+        } else {
+          lines.push(cur);
+          cur = words[i];
+          if (lines.length === maxLines - 1) {
+            lines.push(clipText(ctx, words.slice(i).join(' '), maxW));
+            return lines;
+          }
+        }
+      }
+      lines.push(clipText(ctx, cur, maxW));
+      return lines.slice(0, maxLines);
+    }
+
+    function statusColor(status, fallback) {
+      const st = String(status || '').toLowerCase();
+      if (st === 'working') return fallback;
+      if (st === 'thinking') return '#FFB969';
+      return '#94A3B8';
+    }
+
+    function drawSparkline(ctx, x, y, w, h, vals, color) {
+      if (!vals || vals.length < 2) return;
+      const lo = Math.min(...vals) * 0.85;
+      const hi = Math.max(...vals) * 1.08;
+      const span = Math.max(1, hi - lo);
+      ctx.strokeStyle = color + '28';
+      ctx.lineWidth = 1;
+      for (const f of [0.25, 0.5, 0.75]) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + h * f);
+        ctx.lineTo(x + w, y + h * f);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      vals.forEach((v, i) => {
+        const px = x + (w * i) / (vals.length - 1);
+        const py = y + h - ((v - lo) / span) * h;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.lineTo(x + w, y + h);
+      ctx.lineTo(x, y + h);
+      ctx.closePath();
+      ctx.fillStyle = color + '36';
+      ctx.fill();
+
+      ctx.beginPath();
+      let lx = x, ly = y + h;
+      vals.forEach((v, i) => {
+        lx = x + (w * i) / (vals.length - 1);
+        ly = y + h - ((v - lo) / span) * h;
+        if (i === 0) ctx.moveTo(lx, ly); else ctx.lineTo(lx, ly);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(lx, ly, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function drawStatusBadge(ctx, rightX, centerY, status, accent, t) {
+      const st = String(status || 'idle').toUpperCase();
+      const sc = statusColor(st, accent);
+      ctx.font = '700 13px ui-monospace, Menlo, Consolas, monospace';
+      const tw = ctx.measureText(st).width;
+      const bw = tw + 38;
+      const bh = 28;
+      const x0 = rightX - bw;
+      const y0 = centerY - bh / 2;
+      roundRect(ctx, x0, y0, bw, bh, bh / 2);
+      ctx.fillStyle = sc + '28';
+      ctx.fill();
+      ctx.strokeStyle = sc;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const pulse = st === 'IDLE' ? 0.6 : 0.65 + 0.35 * Math.sin(t * 4.5);
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.arc(x0 + 13, centerY, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = sc;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(st, x0 + 25, centerY + 0.5);
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    function drawMainCanvas(target, agent, t) {
+      const { ctx, canvas } = target;
+      const w = canvas.width, h = canvas.height;
+      const cfg = WORKSTATIONS[target.agentId];
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, cfg.bgTop);
+      grad.addColorStop(1, cfg.bgBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle grid
+      ctx.strokeStyle = cfg.border + '26';
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 64) {
+        ctx.beginPath(); ctx.moveTo(gx, 58); ctx.lineTo(gx, h); ctx.stroke();
+      }
+      for (let gy = 58; gy < h; gy += 64) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+
+      // Header
+      ctx.fillStyle = cfg.surface;
+      ctx.fillRect(0, 0, w, 58);
+      const ribbon = ctx.createLinearGradient(0, 0, w, 0);
+      ribbon.addColorStop(0, cfg.accent);
+      ribbon.addColorStop(0.5, cfg.secondary);
+      ribbon.addColorStop(1, cfg.tertiary);
+      ctx.fillStyle = ribbon;
+      ctx.fillRect(0, 0, w, 4);
+
+      [cfg.accent, cfg.secondary, cfg.tertiary].forEach((c, i) => {
+        ctx.beginPath(); ctx.arc(24 + i * 16, 29, 4, 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill();
+      });
+      ctx.fillStyle = cfg.text;
+      ctx.font = '700 21px Inter, system-ui, sans-serif';
+      ctx.fillText(`${(agent.display_name || target.agentId).toUpperCase()}  ·  ${agent.provider || ''}`, 80, 28);
+      ctx.fillStyle = cfg.muted;
+      ctx.font = '12px ui-monospace, Menlo, Consolas, monospace';
+      ctx.fillText(`${agent.model_name || ''}   |   ${agent.active_file || ''}`, 80, 46);
+      drawStatusBadge(ctx, w - 20, 29, agent.status, cfg.accent, t);
+
+      // Task banner
+      roundRect(ctx, 20, 72, w - 40, 74, 12);
+      ctx.fillStyle = cfg.surface + 'e8';
+      ctx.fill();
+      ctx.strokeStyle = cfg.border;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = cfg.accent;
+      ctx.font = '700 11px ui-monospace, Menlo, monospace';
+      ctx.fillText('ACTIVE TASK', 36, 92);
+      ctx.fillStyle = cfg.text;
+      ctx.font = '700 19px Inter, system-ui, sans-serif';
+      ctx.fillText(clipText(ctx, agent.current_task || '', w - 265), 36, 118);
+
+      const pct = Math.max(0, Math.min(100, Number(agent.progress_pct || 0)));
+      roundRect(ctx, 36, 128, w - 265, 9, 5);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fill();
+      const fw = Math.max(10, ((w - 265) * pct) / 100);
+      const pGrad = ctx.createLinearGradient(36, 0, 36 + fw, 0);
+      pGrad.addColorStop(0, cfg.accent);
+      pGrad.addColorStop(1, cfg.secondary);
+      roundRect(ctx, 36, 128, fw, 9, 5);
+      ctx.fillStyle = pGrad;
+      ctx.fill();
+
+      ctx.fillStyle = cfg.accent;
+      ctx.font = '800 28px Inter, system-ui, sans-serif';
+      ctx.fillText(`${Math.round(pct)}%`, w - 186, 110);
+      ctx.fillStyle = cfg.text;
+      ctx.font = '700 13px ui-monospace, Menlo, monospace';
+      ctx.fillText(`CPU ${Math.round(agent.cpu_pct || 0)}%`, w - 104, 100);
+      ctx.fillStyle = cfg.muted;
+      ctx.font = '12px ui-monospace, Menlo, monospace';
+      ctx.fillText(`${agent.tokens_per_sec || 0} tok/s`, w - 104, 120);
+
+      // Left code panel
+      const by = 160, bh = h - by - 34, cw = 576;
+      roundRect(ctx, 20, by, cw, bh, 12);
+      ctx.fillStyle = cfg.bgTop;
+      ctx.fill();
+      ctx.strokeStyle = cfg.border;
+      ctx.stroke();
+      ctx.fillStyle = cfg.surface;
+      roundRect(ctx, 20, by, cw, 32, [12, 12, 0, 0]);
+      ctx.fill();
+      ctx.fillStyle = cfg.text;
+      ctx.font = '700 13px ui-monospace, Menlo, monospace';
+      ctx.fillText(agent.active_file || 'main.py', 34, by + 21);
+      ctx.fillStyle = cfg.accent;
+      ctx.font = '11px ui-monospace, Menlo, monospace';
+      ctx.fillText('LIVE BUFFER', cw - 72, by + 20);
+
+      const snippet = String(agent.code_snippet || '');
+      const isDiff = snippet.includes('@@');
+      const lines = snippet.split('\n').slice(0, 12);
+      ctx.font = '12.5px ui-monospace, Menlo, monospace';
+      let ly = by + 56;
+      lines.forEach((line, idx) => {
+        ctx.fillStyle = cfg.muted + '90';
+        ctx.fillText(String(idx + 1).padStart(2, '0'), 32, ly);
+        if (isDiff && line.startsWith('+')) {
+          ctx.fillStyle = 'rgba(52,229,164,0.16)';
+          ctx.fillRect(58, ly - 13, cw - 52, 20);
+          ctx.fillStyle = '#86F2C9';
+        } else if (isDiff && line.startsWith('-')) {
+          ctx.fillStyle = 'rgba(244,63,94,0.18)';
+          ctx.fillRect(58, ly - 13, cw - 52, 20);
+          ctx.fillStyle = '#FDA4AF';
+        } else if (line.trim().startsWith('#') || line.trim().startsWith('//')) {
+          ctx.fillStyle = cfg.secondary;
+        } else {
+          ctx.fillStyle = cfg.text;
+        }
+        ctx.fillText(clipText(ctx, line, cw - 66), 62, ly);
+        ly += 24;
+      });
+      // Live blinking cursor
+      if (Math.sin(t * 5.2) > -0.15) {
+        ctx.fillStyle = cfg.accent;
+        ctx.fillRect(62, ly - 11, 9, 16);
+      }
+
+      // Right terminal stream
+      const rx = 20 + cw + 14, rw = w - rx - 20, th = Math.round(bh * 0.61);
+      roundRect(ctx, rx, by, rw, th, 12);
+      ctx.fillStyle = cfg.surface + 'e8';
+      ctx.fill();
+      ctx.strokeStyle = cfg.border;
+      ctx.stroke();
+      ctx.fillStyle = cfg.secondary;
+      ctx.font = '700 11px ui-monospace, Menlo, monospace';
+      ctx.fillText('LIVE TERMINAL STREAM', rx + 14, by + 21);
+
+      const tLines = (agent.terminal_lines || []).slice(-7);
+      ctx.font = '11.5px ui-monospace, Menlo, monospace';
+      let ty = by + 48;
+      tLines.forEach((tl) => {
+        if (tl.includes('[PASS]') || tl.includes(' OK ')) ctx.fillStyle = '#86F2C9';
+        else if (tl.includes('SYNC') || tl.includes('EXEC') || tl.includes('[RUN')) ctx.fillStyle = cfg.accent;
+        else if (tl.startsWith('$') || tl.startsWith('>')) ctx.fillStyle = cfg.secondary;
+        else ctx.fillStyle = cfg.text;
+        ctx.fillText(clipText(ctx, tl, rw - 26), rx + 14, ty);
+        ty += 24;
+      });
+
+      // Right sparkline
+      const sy = by + th + 12, sh = bh - th - 12;
+      roundRect(ctx, rx, sy, rw, sh, 12);
+      ctx.fillStyle = cfg.surface + 'e8';
+      ctx.fill();
+      ctx.strokeStyle = cfg.border;
+      ctx.stroke();
+      ctx.fillStyle = cfg.accent;
+      ctx.font = '700 11px ui-monospace, Menlo, monospace';
+      ctx.fillText('THROUGHPUT', rx + 14, sy + 21);
+      drawSparkline(ctx, rx + 14, sy + 36, rw - 28, sh - 50, agent.throughput_history || [50, 62, 70], cfg.accent);
+
+      // Footer
+      ctx.fillStyle = cfg.surface;
+      ctx.fillRect(0, h - 26, w, 26);
+      ctx.fillStyle = cfg.muted;
+      ctx.font = '11px ui-monospace, Menlo, monospace';
+      ctx.fillText(`AI-AGENTS STUDIO  ·  ${agent.role || ''}`, 20, h - 9);
+      ctx.fillText(`LIVE  ${new Date().toISOString().slice(11, 19)} UTC`, w - 160, h - 9);
+    }
+
+    function drawSideCanvas(target, agent, t) {
+      const { ctx, canvas } = target;
+      const w = canvas.width, h = canvas.height;
+      const cfg = WORKSTATIONS[target.agentId];
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, cfg.bgTop);
+      grad.addColorStop(1, cfg.bgBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = cfg.surface;
+      ctx.fillRect(0, 0, w, 54);
+      ctx.fillStyle = cfg.accent;
+      ctx.fillRect(0, 0, w, 4);
+      ctx.fillStyle = cfg.text;
+      ctx.font = '700 19px Inter, system-ui, sans-serif';
+      ctx.fillText(`${(agent.display_name || target.agentId).toUpperCase()}`, 20, 26);
+      ctx.fillStyle = cfg.muted;
+      ctx.font = '12px ui-monospace, Menlo, monospace';
+      ctx.fillText(agent.provider || '', 20, 44);
+      drawStatusBadge(ctx, w - 16, 27, agent.status, cfg.accent, t);
+
+      if (target.isPortrait) {
+        roundRect(ctx, 20, 72, w - 40, 146, 14);
+        ctx.fillStyle = cfg.surface; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+        ctx.fillStyle = cfg.accent; ctx.font = '700 11px ui-monospace, Menlo, monospace';
+        ctx.fillText((agent.role || 'AI AGENT').toUpperCase(), 38, 96);
+        ctx.fillStyle = cfg.text; ctx.font = '700 20px Inter, system-ui, sans-serif';
+        const lines = wrapText(ctx, agent.current_task || '', w - 76, 3);
+        lines.forEach((ln, i) => ctx.fillText(ln, 38, 128 + i * 26));
+
+        const mw = (w - 64) / 3;
+        [['CPU', `${Math.round(agent.cpu_pct || 0)}%`, cfg.accent],
+         ['TOK/S', `${agent.tokens_per_sec || 0}`, cfg.secondary],
+         ['DONE', `${agent.tasks_completed || 0}`, cfg.tertiary]].forEach(([lbl, val, col], i) => {
+          const mx = 20 + i * (mw + 12);
+          roundRect(ctx, mx, 236, mw, 86, 12);
+          ctx.fillStyle = cfg.surface; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+          ctx.fillStyle = cfg.muted; ctx.font = '700 11px ui-monospace, Menlo, monospace'; ctx.fillText(lbl, mx + 14, 260);
+          ctx.fillStyle = col; ctx.font = '800 28px Inter, system-ui, sans-serif'; ctx.fillText(val, mx + 14, 300);
+        });
+
+        roundRect(ctx, 20, 340, w - 40, 330, 14);
+        ctx.fillStyle = cfg.surface; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+        if (target.agentId === 'codex') {
+          ctx.fillStyle = cfg.accent; ctx.font = '700 12px ui-monospace, Menlo, monospace';
+          ctx.fillText('AUTOMATED TEST RUNNER', 38, 368);
+          (agent.test_suite || []).slice(0, 6).forEach((tc, i) => {
+            const ry = 388 + i * 44;
+            const sc = tc.status === 'PASS' ? '#34E5A4' : '#FFB969';
+            roundRect(ctx, 36, ry, w - 72, 36, 8);
+            ctx.fillStyle = cfg.bgTop; ctx.fill(); ctx.strokeStyle = sc + '88'; ctx.stroke();
+            ctx.fillStyle = sc; ctx.font = '700 12px ui-monospace, Menlo, monospace'; ctx.fillText(tc.status, 48, ry + 22);
+            ctx.fillStyle = cfg.text; ctx.fillText(clipText(ctx, tc.name, w - 190), 102, ry + 22);
+            ctx.fillStyle = cfg.muted; ctx.fillText(`${tc.ms}ms`, w - 86, ry + 22);
+          });
+        } else if (target.agentId === 'antigravity') {
+          ctx.fillStyle = cfg.accent; ctx.font = '700 12px ui-monospace, Menlo, monospace';
+          ctx.fillText('ORCHESTRATION TASK GRAPH', 38, 368);
+          (agent.task_graph || []).slice(0, 5).forEach((nd, i) => {
+            const ny = 408 + i * 52;
+            const col = nd.state === 'done' ? '#86F2C9' : nd.state === 'active' ? cfg.accent : cfg.muted;
+            ctx.beginPath(); ctx.arc(54, ny, 10, 0, Math.PI * 2); ctx.fillStyle = col + '44'; ctx.fill();
+            ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
+            ctx.fillStyle = cfg.text; ctx.font = '600 17px Inter, system-ui, sans-serif'; ctx.fillText(nd.label, 80, ny + 6);
+            ctx.fillStyle = col; ctx.font = '700 11px ui-monospace, Menlo, monospace'; ctx.fillText(nd.state.toUpperCase(), w - 98, ny + 4);
+          });
+        } else {
+          ctx.fillStyle = cfg.secondary; ctx.font = '700 12px ui-monospace, Menlo, monospace';
+          ctx.fillText('REASONING TRACE', 38, 368);
+          (agent.reasoning_trace || []).slice(0, 4).forEach((step, i) => {
+            const ry = 388 + i * 66;
+            roundRect(ctx, 36, ry, w - 72, 56, 10);
+            ctx.fillStyle = cfg.bgTop; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+            ctx.fillStyle = cfg.text; ctx.font = '14px Inter, system-ui, sans-serif';
+            wrapText(ctx, step, w - 100, 2).forEach((ln, li) => ctx.fillText(ln, 48, ry + 23 + li * 19));
+          });
+        }
+
+        roundRect(ctx, 20, 688, w - 40, h - 710, 14);
+        ctx.fillStyle = cfg.bgTop; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+        ctx.fillStyle = cfg.accent; ctx.font = '700 12px ui-monospace, Menlo, monospace';
+        ctx.fillText('LIVE EVENT STREAM', 38, 716);
+        ctx.font = '12.5px ui-monospace, Menlo, monospace';
+        (agent.terminal_lines || []).slice(-6).forEach((tl, i) => {
+          ctx.fillStyle = cfg.text;
+          ctx.fillText(clipText(ctx, tl, w - 76), 38, 748 + i * 24);
+        });
+        drawSparkline(ctx, 38, h - 102, w - 76, 62, agent.throughput_history || [40, 58, 72], cfg.accent);
+      } else {
+        // Landscape 1024x576 side monitor layout
+        roundRect(ctx, 20, 72, 530, h - 94, 14);
+        ctx.fillStyle = cfg.surface; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+        ctx.fillStyle = cfg.accent; ctx.font = '700 13px ui-monospace, Menlo, monospace';
+        ctx.fillText(target.agentId === 'antigravity' ? 'ORCHESTRATION TASK GRAPH' : 'REASONING TRACE', 38, 102);
+        if (target.agentId === 'antigravity') {
+          (agent.task_graph || []).slice(0, 5).forEach((nd, i) => {
+            const ny = 148 + i * 74;
+            const col = nd.state === 'done' ? '#86F2C9' : nd.state === 'active' ? cfg.accent : cfg.muted;
+            ctx.beginPath(); ctx.arc(58, ny, 12, 0, Math.PI * 2); ctx.fillStyle = col + '44'; ctx.fill();
+            ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
+            ctx.fillStyle = cfg.text; ctx.font = '600 19px Inter, system-ui, sans-serif'; ctx.fillText(nd.label, 86, ny + 6);
+            ctx.fillStyle = col; ctx.font = '700 12px ui-monospace, Menlo, monospace'; ctx.fillText(nd.state.toUpperCase(), 456, ny + 5);
+          });
+        } else {
+          (agent.reasoning_trace || []).slice(0, 4).forEach((step, i) => {
+            const ry = 128 + i * 96;
+            roundRect(ctx, 38, ry, 494, 80, 10);
+            ctx.fillStyle = cfg.bgTop; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+            ctx.fillStyle = cfg.text; ctx.font = '16px Inter, system-ui, sans-serif';
+            wrapText(ctx, step, 464, 2).forEach((ln, li) => ctx.fillText(ln, 54, ry + 32 + li * 24));
+          });
+        }
+
+        const rx = 566, rw = w - rx - 20;
+        const mw = (rw - 24) / 3;
+        [['CPU', `${Math.round(agent.cpu_pct || 0)}%`, cfg.accent],
+         ['TOK/S', `${agent.tokens_per_sec || 0}`, cfg.secondary],
+         ['DONE', `${agent.tasks_completed || 0}`, cfg.tertiary]].forEach(([lbl, val, col], i) => {
+          const mx = rx + i * (mw + 12);
+          roundRect(ctx, mx, 72, mw, 108, 12);
+          ctx.fillStyle = cfg.surface; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+          ctx.fillStyle = cfg.muted; ctx.font = '700 11px ui-monospace, Menlo, monospace'; ctx.fillText(lbl, mx + 14, 98);
+          ctx.fillStyle = col; ctx.font = '800 30px Inter, system-ui, sans-serif'; ctx.fillText(val, mx + 14, 148);
+        });
+
+        roundRect(ctx, rx, 196, rw, 190, 12);
+        ctx.fillStyle = cfg.bgTop; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+        ctx.fillStyle = cfg.accent; ctx.font = '700 11px ui-monospace, Menlo, monospace';
+        ctx.fillText('ACTIVITY LOG', rx + 16, 222);
+        ctx.font = '12px ui-monospace, Menlo, monospace';
+        (agent.terminal_lines || []).slice(-6).forEach((tl, i) => {
+          ctx.fillStyle = cfg.text;
+          ctx.fillText(clipText(ctx, tl, rw - 32), rx + 16, 248 + i * 22);
+        });
+
+        roundRect(ctx, rx, 402, rw, h - 424, 12);
+        ctx.fillStyle = cfg.surface; ctx.fill(); ctx.strokeStyle = cfg.border; ctx.stroke();
+        ctx.fillStyle = cfg.secondary; ctx.font = '700 11px ui-monospace, Menlo, monospace';
+        ctx.fillText('THROUGHPUT', rx + 16, 428);
+        drawSparkline(ctx, rx + 16, 444, rw - 32, h - 486, agent.throughput_history || [50, 62, 70], cfg.accent);
+      }
+    }
+
+    function drawHubCanvas(target, statusData, t) {
+      const { ctx, canvas } = target;
+      const w = canvas.width, h = canvas.height;
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#131A22');
+      grad.addColorStop(1, '#0F151D');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#161C26';
+      ctx.fillRect(0, 0, w, 68);
+      ctx.fillStyle = '#00D4FF'; ctx.fillRect(0, 0, w / 3, 5);
+      ctx.fillStyle = '#34E5A4'; ctx.fillRect(w / 3, 0, w / 3, 5);
+      ctx.fillStyle = '#FFB969'; ctx.fillRect((2 * w) / 3, 0, w / 3, 5);
+
+      const agents = statusData.agents || {};
+      const active = Object.values(agents).filter((a) => a.status === 'working' || a.status === 'thinking').length;
+      const tps = Object.values(agents).reduce((s, a) => s + Number(a.tokens_per_sec || 0), 0);
+      const done = Object.values(agents).reduce((s, a) => s + Number(a.tasks_completed || 0), 0);
+
+      ctx.fillStyle = '#F1F5F9';
+      ctx.font = '700 25px Inter, system-ui, sans-serif';
+      ctx.fillText('AI AGENTS STUDIO  ·  LIVE TELEMETRY HUB', 28, 43);
+      ctx.fillStyle = '#BAE6FD';
+      ctx.font = '700 15px ui-monospace, Menlo, monospace';
+      const kpi = `ACTIVE ${active}/3   |   ${tps} TOK/S   |   ${done} TASKS DONE`;
+      ctx.fillText(kpi, w - ctx.measureText(kpi).width - 28, 41);
+
+      const order = ['antigravity', 'codex', 'claude'];
+      const cw = (w - 96) / 3;
+      order.forEach((aid, idx) => {
+        const a = agents[aid] || {};
+        const cfg = WORKSTATIONS[aid];
+        const cx = 26 + idx * (cw + 22);
+        roundRect(ctx, cx, 90, cw, 372, 16);
+        ctx.fillStyle = cfg.surface;
+        ctx.fill();
+        ctx.strokeStyle = cfg.accent + 'cc';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        roundRect(ctx, cx + 16, 102, cw - 32, 5, 3);
+        ctx.fillStyle = cfg.accent;
+        ctx.fill();
+
+        ctx.fillStyle = cfg.text;
+        ctx.font = '700 26px Inter, system-ui, sans-serif';
+        ctx.fillText(a.display_name || aid, cx + 20, 144);
+        ctx.fillStyle = cfg.muted;
+        ctx.font = '12px ui-monospace, Menlo, monospace';
+        ctx.fillText(`${a.provider || ''}  ·  ${a.model_name || ''}`, cx + 20, 166);
+        drawStatusBadge(ctx, cx + cw - 18, 136, a.status, cfg.accent, t);
+
+        ctx.fillStyle = cfg.text;
+        ctx.font = '700 16px Inter, system-ui, sans-serif';
+        wrapText(ctx, a.current_task || '', cw - 40, 2).forEach((ln, li) => ctx.fillText(ln, cx + 20, 204 + li * 23));
+
+        ctx.fillStyle = cfg.secondary;
+        ctx.font = '12px ui-monospace, Menlo, monospace';
+        ctx.fillText(clipText(ctx, `file: ${a.active_file || ''}`, cw - 40), cx + 20, 256);
+
+        const pct = Math.max(0, Math.min(100, Number(a.progress_pct || 0)));
+        ctx.fillStyle = cfg.muted; ctx.font = '700 11px ui-monospace, Menlo, monospace';
+        ctx.fillText('PROGRESS', cx + 20, 286);
+        ctx.fillStyle = cfg.accent; ctx.font = '700 14px ui-monospace, Menlo, monospace';
+        ctx.fillText(`${Math.round(pct)}%`, cx + cw - 58, 286);
+
+        roundRect(ctx, cx + 20, 296, cw - 40, 12, 6);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+        roundRect(ctx, cx + 20, 296, Math.max(12, ((cw - 40) * pct) / 100), 12, 6);
+        ctx.fillStyle = cfg.accent; ctx.fill();
+
+        ctx.fillStyle = cfg.text; ctx.font = '12px ui-monospace, Menlo, monospace';
+        ctx.fillText(`CPU ${Math.round(a.cpu_pct || 0)}%   ·   ${a.tokens_per_sec || 0} tok/s`, cx + 20, 332);
+        drawSparkline(ctx, cx + 20, 348, cw - 40, 96, a.throughput_history || [50, 62, 74], cfg.accent);
+      });
+
+      ctx.fillStyle = '#10151D';
+      ctx.fillRect(0, h - 36, w, 36);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '12px ui-monospace, Menlo, monospace';
+      ctx.fillText('SYNC: LIVE BRIDGE /api/status   ·   SCREENS: 7 ACTIVE   ·   AI-AGENTS STUDIO', 28, h - 13);
+      ctx.fillStyle = '#00D4FF'; ctx.fillRect(0, h - 4, w / 3, 4);
+      ctx.fillStyle = '#34E5A4'; ctx.fillRect(w / 3, h - 4, w / 3, 4);
+      ctx.fillStyle = '#FFB969'; ctx.fillRect((2 * w) / 3, h - 4, w / 3, 4);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Avatar Rig Lookup & Procedural Animation
+    // -------------------------------------------------------------------------
+    const agentRigs = {}; // id -> { root, parts: {head, torso, armL, armR}, rest: {} }
+
+    function findPart(root, targetName) {
+      const exact = root.getObjectByName(targetName);
+      if (exact) return exact;
+      const lower = targetName.toLowerCase();
+      let candidate = null;
+      root.traverse((obj) => {
+        if (!candidate && obj.name && obj.name.toLowerCase().includes(lower)) {
+          candidate = obj;
+        }
+      });
+      return candidate;
+    }
+
+    function registerRig(id, root) {
+      const parts = {
+        head: findPart(root, 'Head'),
+        torso: findPart(root, 'Torso'),
+        armL: findPart(root, 'Arm_L'),
+        armR: findPart(root, 'Arm_R'),
+      };
+      const rest = {};
+      for (const [k, obj] of Object.entries(parts)) {
+        if (obj) {
+          rest[k] = {
+            pos: obj.position.clone(),
+            rot: obj.rotation.clone(),
+          };
+        }
+      }
+      agentRigs[id] = { root, parts, rest, phase: id === 'antigravity' ? 0 : id === 'codex' ? 2.1 : 4.2 };
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Load All 8 GLB Assets
+    // -------------------------------------------------------------------------
+    const loader = new GLTFLoader();
+    const loadStatusEl = document.getElementById('load-status');
+    let loadedCount = 0;
+    let totalExpected = 8;
+    let boundScreens = 0;
+    const failedAssets = [];
+
+    function updateLoadStatus() {
+      if (loadedCount === totalExpected) {
+        loadStatusEl.textContent = `Studio ready · ${loadedCount}/8 GLBs · ${boundScreens}/7 live screens`;
+      } else if (loadedCount + failedAssets.length === totalExpected) {
+        loadStatusEl.textContent = `${loadedCount}/8 GLBs loaded (${failedAssets.length} pending) · ${boundScreens}/7 live screens`;
+      } else {
+        loadStatusEl.textContent = `Loading assets ${loadedCount}/${totalExpected}...`;
+      }
+    }
+
+    function enableShadows(root) {
+      root.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = !obj.name.startsWith('Screen_');
+          obj.receiveShadow = true;
+        }
+      });
+    }
+
+    function loadGlb(url) {
+      return new Promise((resolve, reject) => {
+        loader.load(url, resolve, undefined, reject);
+      });
+    }
+
+    async function loadStudio() {
+      // Env + Props
+      const envJobs = [
+        { url: '/assets/models/office_env.glb', onLoad: (gltf) => {
+          enableShadows(gltf.scene);
+          scene.add(gltf.scene);
+          if (bindScreenMesh(gltf.scene, 'Screen_Wall_Hub', 'hub', 'hub')) boundScreens++;
+        }},
+        { url: '/assets/models/office_props.glb', onLoad: (gltf) => {
+          enableShadows(gltf.scene);
+          scene.add(gltf.scene);
+        }},
+      ];
+
+      for (const job of envJobs) {
+        loadGlb(job.url).then((gltf) => {
+          job.onLoad(gltf);
+          loadedCount++;
+          updateLoadStatus();
+        }).catch(() => {
+          failedAssets.push(job.url);
+          updateLoadStatus();
+        });
+      }
+
+      // 3 Workstations + 3 Avatars
+      for (const [id, cfg] of Object.entries(WORKSTATIONS)) {
+        const group = new THREE.Group();
+        group.name = `StationGroup_${id}`;
+        group.position.copy(cfg.pos);
+        group.rotation.y = cfg.yaw;
+        scene.add(group);
+
+        loadGlb(cfg.deskGlb).then((gltf) => {
+          enableShadows(gltf.scene);
+          group.add(gltf.scene);
+          if (bindScreenMesh(gltf.scene, cfg.mainMesh, 'main', id)) boundScreens++;
+          if (bindScreenMesh(gltf.scene, cfg.sideMesh, 'side', id)) boundScreens++;
+          loadedCount++;
+          updateLoadStatus();
+        }).catch(() => {
+          failedAssets.push(cfg.deskGlb);
+          updateLoadStatus();
+        });
+
+        loadGlb(cfg.agentGlb).then((gltf) => {
+          enableShadows(gltf.scene);
+          gltf.scene.position.copy(cfg.agentLocalOffset);
+          group.add(gltf.scene);
+          registerRig(id, gltf.scene);
+          loadedCount++;
+          updateLoadStatus();
+        }).catch(() => {
+          failedAssets.push(cfg.agentGlb);
+          updateLoadStatus();
+        });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Telemetry Polling & Task Editor Drawer
+    // -------------------------------------------------------------------------
+    let latestStatus = { studio_name: 'AI Agents Studio', agents: {} };
+    let selectedEditAgent = 'antigravity';
+    let editorDirty = false;
+    const syncLabel = document.getElementById('sync-label');
+
+    function updateHudChips() {
+      for (const id of ['antigravity', 'codex', 'claude']) {
+        const a = (latestStatus.agents || {})[id];
+        const dot = document.getElementById(`dot-${id}`);
+        if (!dot || !a) continue;
+        const cfg = WORKSTATIONS[id];
+        dot.style.background = statusColor(a.status, cfg.accent);
+        dot.classList.toggle('pulse', a.status === 'working' || a.status === 'thinking');
+      }
+    }
+
+    function populateEditor(force = false) {
+      const a = (latestStatus.agents || {})[selectedEditAgent];
+      if (!a) return;
+      if (force || !editorDirty) {
+        document.getElementById('edit-status').value = a.status || 'idle';
+        document.getElementById('edit-task').value = a.current_task || '';
+        document.getElementById('edit-file').value = a.active_file || '';
+        const p = Math.round(Number(a.progress_pct || 0));
+        document.getElementById('edit-progress').value = String(p);
+        document.getElementById('edit-progress-val').textContent = `${p}%`;
+      }
+      const metaEl = document.getElementById('drawer-meta');
+      metaEl.style.whiteSpace = 'pre-line';
+      metaEl.textContent =
+        `model: ${a.model_name || '-'}\n` +
+        `cpu: ${Number(a.cpu_pct || 0).toFixed(1)}% · ${a.tokens_per_sec || 0} tok/s\n` +
+        `done: ${a.tasks_completed || 0} tasks · upd: ${(a.updated_at || '').slice(11, 19)}Z`;
+    }
+
+    async function pollStatus() {
+      try {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        latestStatus = await res.json();
+        syncLabel.textContent = `LIVE · synced ${(latestStatus.updated_at || '').slice(11, 19)}Z`;
+        updateHudChips();
+        populateEditor(false);
+      } catch (err) {
+        syncLabel.textContent = `Offline (${err.message})`;
+      }
+    }
+
+    // Camera preset transitions
+    let camAnim = null;
+    function focusCamera(presetKey) {
+      const preset = CAMERA_PRESETS[presetKey];
+      if (!preset) return;
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: preset.pos.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: preset.target.clone(),
+        t: 0,
+      };
+      document.querySelectorAll('.cam-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.cam === presetKey);
+      });
+    }
+
+    document.querySelectorAll('[data-cam]').forEach((btn) => {
+      btn.addEventListener('click', () => focusCamera(btn.dataset.cam));
+    });
+    controls.addEventListener('start', () => { camAnim = null; });
+
+    // Drawer controls
+    const drawer = document.getElementById('drawer');
+    const btnDrawer = document.getElementById('btn-drawer');
+    const toggleDrawer = (force) => {
+      const open = force !== undefined ? force : !drawer.classList.contains('open');
+      drawer.classList.toggle('open', open);
+      btnDrawer.classList.toggle('active', open);
+      if (open) populateEditor(true);
+    };
+    btnDrawer.addEventListener('click', () => toggleDrawer());
+    document.getElementById('btn-close-drawer').addEventListener('click', () => toggleDrawer(false));
+
+    document.querySelectorAll('.agent-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        selectedEditAgent = tab.dataset.edit;
+        editorDirty = false;
+        document.querySelectorAll('.agent-tab').forEach((t) => {
+          const active = t.dataset.edit === selectedEditAgent;
+          t.classList.toggle('active', active);
+          t.style.borderColor = active ? WORKSTATIONS[selectedEditAgent].accent : '';
+        });
+        populateEditor(true);
+      });
+    });
+
+    ['edit-status', 'edit-task', 'edit-file', 'edit-progress'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => {
+        editorDirty = true;
+        if (id === 'edit-progress') {
+          document.getElementById('edit-progress-val').textContent = `${document.getElementById(id).value}%`;
+        }
+      });
+    });
+
+    document.getElementById('btn-push').addEventListener('click', async () => {
+      const msgEl = document.getElementById('save-msg');
+      const payload = {
+        agent: selectedEditAgent,
+        status: document.getElementById('edit-status').value,
+        current_task: document.getElementById('edit-task').value.trim(),
+        active_file: document.getElementById('edit-file').value.trim(),
+        progress_pct: Number(document.getElementById('edit-progress').value),
+      };
+      const logLine = document.getElementById('edit-log').value.trim();
+      if (logLine) payload.log_line = logLine;
+
+      msgEl.style.color = '#94A3B8';
+      msgEl.textContent = 'Posting update...';
+      try {
+        const res = await fetch('/api/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+        latestStatus = json.status;
+        editorDirty = false;
+        document.getElementById('edit-log').value = '';
+        updateHudChips();
+        populateEditor(true);
+        msgEl.style.color = '#34E5A4';
+        msgEl.textContent = `Updated ${selectedEditAgent} live!`;
+      } catch (err) {
+        msgEl.style.color = '#F87171';
+        msgEl.textContent = `Error: ${err.message}`;
+      }
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (e.key === '0' || e.key.toLowerCase() === 'r') focusCamera('overview');
+      else if (e.key === '1') focusCamera('antigravity');
+      else if (e.key === '2') focusCamera('codex');
+      else if (e.key === '3') focusCamera('claude');
+      else if (e.key === '4') focusCamera('hub');
+      else if (e.key.toLowerCase() === 'e') toggleDrawer();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // -------------------------------------------------------------------------
+    // 7. Main Animation Loop
+    // -------------------------------------------------------------------------
+    let lastCanvasRedraw = 0;
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const t = clock.elapsedTime;
+
+      // Smooth camera interpolation
+      if (camAnim) {
+        camAnim.t = Math.min(1, camAnim.t + dt * 1.9);
+        const k = 1 - Math.pow(1 - camAnim.t, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, k);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, k);
+        if (camAnim.t >= 1) camAnim = null;
+      }
+      controls.update();
+
+      // Animate agent rigs based on live status
+      for (const [id, rig] of Object.entries(agentRigs)) {
+        const a = (latestStatus.agents || {})[id] || { status: 'idle' };
+        const st = String(a.status || 'idle').toLowerCase();
+        const p = t + rig.phase;
+        const speed = st === 'working' ? 1.0 : st === 'thinking' ? 0.5 : 0.25;
+
+        if (rig.parts.torso && rig.rest.torso) {
+          rig.parts.torso.position.y = rig.rest.torso.pos.y + Math.sin(p * 2.1 * speed) * (st === 'working' ? 0.014 : 0.008);
+          rig.parts.torso.rotation.x = rig.rest.torso.rot.x + (st === 'working' ? 0.065 : st === 'thinking' ? -0.02 : 0.0);
+        }
+        if (rig.parts.head && rig.rest.head) {
+          rig.parts.head.rotation.y = rig.rest.head.rot.y + Math.sin(p * 1.15 * speed) * (st === 'thinking' ? 0.16 : 0.09);
+          rig.parts.head.rotation.x = rig.rest.head.rot.x + Math.sin(p * 1.7 * speed) * 0.05 + (st === 'working' ? 0.04 : 0);
+          rig.parts.head.rotation.z = rig.rest.head.rot.z + (st === 'thinking' ? 0.08 * Math.sin(p * 0.8) : 0);
+        }
+        if (rig.parts.armL && rig.rest.armL) {
+          rig.parts.armL.rotation.x = rig.rest.armL.rot.x + (st === 'working' ? Math.sin(p * 9.5) * 0.1 : Math.sin(p * 1.4) * 0.02);
+        }
+        if (rig.parts.armR && rig.rest.armR) {
+          rig.parts.armR.rotation.x = rig.rest.armR.rot.x + (st === 'working' ? Math.sin(p * 9.5 + 1.8) * 0.1 : Math.sin(p * 1.4 + 1.1) * 0.02);
+        }
+      }
+
+      // Redraw live Canvas2D monitor textures at ~8 fps (crisp, blinking cursor, light CPU)
+      if (screenTargets.size > 0 && (t - lastCanvasRedraw > 0.125)) {
+        lastCanvasRedraw = t;
+        const agents = latestStatus.agents || {};
+        for (const target of screenTargets.values()) {
+          if (target.kind === 'hub') {
+            drawHubCanvas(target, latestStatus, t);
+          } else {
+            const agent = agents[target.agentId] || { display_name: target.agentId, status: 'idle' };
+            if (target.kind === 'main') drawMainCanvas(target, agent, t);
+            else drawSideCanvas(target, agent, t);
+          }
+          target.tex.needsUpdate = true;
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Boot
+    pollStatus();
+    setInterval(pollStatus, 1000);
+    loadStudio();
+    animate();
+  </script>
+</body>
+</html>

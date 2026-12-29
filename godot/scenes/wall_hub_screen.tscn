@@ -1,0 +1,367 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/sparkline_control.gd" id="1_spark"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_bg"]
+bg_color = Color(0.0745098, 0.101961, 0.133333, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.22, 0.34, 0.45, 0.7)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_card"]
+bg_color = Color(0.09, 0.125, 0.175, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.3, 0.4, 0.52, 0.5)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_prog_bg"]
+bg_color = Color(1, 1, 1, 0.12)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_feed"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.045, 0.065, 0.09, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="WallHubScreen" type="Control"]
+custom_minimum_size = Vector2(1280, 512)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1280.0
+offset_bottom = 512.0
+
+[node name="RootBG" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBox_bg")
+
+[node name="BottomAccentRow" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -6.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 0
+
+[node name="CyanBar" type="ColorRect" parent="BottomAccentRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0, 0.831373, 1, 1)
+
+[node name="EmeraldBar" type="ColorRect" parent="BottomAccentRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.203922, 0.898039, 0.643137, 1)
+
+[node name="AmberBar" type="ColorRect" parent="BottomAccentRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.788235, 0.478431, 0.341176, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 22
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Header" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 26
+text = "AI AGENTS STUDIO  —  LIVE COMMAND HUB"
+
+[node name="SourceLabel" type="Label" parent="Margin/VBox/Header"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2, 0.9, 0.65, 1)
+theme_override_font_sizes/font_size = 16
+text = "● LIVE"
+
+[node name="ClockLabel" type="Label" parent="Margin/VBox/Header"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.76, 0.86, 1)
+theme_override_font_sizes/font_size = 20
+text = "00:00:00"
+horizontal_alignment = 2
+
+[node name="Cards" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="Card_Antigravity" type="Panel" parent="Margin/VBox/Cards"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBox_card")
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/Cards/Card_Antigravity"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 9
+
+[node name="TopRow" type="HBoxContainer" parent="Margin/VBox/Cards/Card_Antigravity/VBox"]
+layout_mode = 2
+
+[node name="NameLabel" type="Label" parent="Margin/VBox/Cards/Card_Antigravity/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.35, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 21
+text = "ANTIGRAVITY  (GOOGLE)"
+
+[node name="StatusLabel" type="Label" parent="Margin/VBox/Cards/Card_Antigravity/VBox/TopRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.35, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "WORKING"
+
+[node name="ModelLabel" type="Label" parent="Margin/VBox/Cards/Card_Antigravity/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.7, 0.82, 1)
+theme_override_font_sizes/font_size = 14
+text = "Gemini 2.5 Pro"
+
+[node name="TaskLabel" type="Label" parent="Margin/VBox/Cards/Card_Antigravity/VBox"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "Loading current task..."
+autowrap_mode = 2
+
+[node name="FileLabel" type="Label" parent="Margin/VBox/Cards/Card_Antigravity/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 14
+text = "File: main_office.tscn"
+clip_text = true
+
+[node name="ProgressBar" type="ProgressBar" parent="Margin/VBox/Cards/Card_Antigravity/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBox_prog_bg")
+value = 74.0
+show_percentage = false
+
+[node name="MetricsLabel" type="Label" parent="Margin/VBox/Cards/Card_Antigravity/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.84, 0.92, 1)
+theme_override_font_sizes/font_size = 14
+text = "PROGRESS 74%   •   CPU 68%"
+
+[node name="Sparkline" type="Control" parent="Margin/VBox/Cards/Card_Antigravity/VBox"]
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("1_spark")
+
+[node name="Card_Codex" type="Panel" parent="Margin/VBox/Cards"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBox_card")
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/Cards/Card_Codex"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 9
+
+[node name="TopRow" type="HBoxContainer" parent="Margin/VBox/Cards/Card_Codex/VBox"]
+layout_mode = 2
+
+[node name="NameLabel" type="Label" parent="Margin/VBox/Cards/Card_Codex/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.45, 0.95, 0.78, 1)
+theme_override_font_sizes/font_size = 21
+text = "CODEX  (OPENAI)"
+
+[node name="StatusLabel" type="Label" parent="Margin/VBox/Cards/Card_Codex/VBox/TopRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.95, 0.78, 1)
+theme_override_font_sizes/font_size = 15
+text = "WORKING"
+
+[node name="ModelLabel" type="Label" parent="Margin/VBox/Cards/Card_Codex/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.7, 0.82, 1)
+theme_override_font_sizes/font_size = 14
+text = "o3-codex"
+
+[node name="TaskLabel" type="Label" parent="Margin/VBox/Cards/Card_Codex/VBox"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "Loading current task..."
+autowrap_mode = 2
+
+[node name="FileLabel" type="Label" parent="Margin/VBox/Cards/Card_Codex/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 14
+text = "File: telemetry_server.py"
+clip_text = true
+
+[node name="ProgressBar" type="ProgressBar" parent="Margin/VBox/Cards/Card_Codex/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBox_prog_bg")
+value = 86.0
+show_percentage = false
+
+[node name="MetricsLabel" type="Label" parent="Margin/VBox/Cards/Card_Codex/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.84, 0.92, 1)
+theme_override_font_sizes/font_size = 14
+text = "PROGRESS 86%   •   CPU 74%"
+
+[node name="Sparkline" type="Control" parent="Margin/VBox/Cards/Card_Codex/VBox"]
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("1_spark")
+
+[node name="Card_Claude" type="Panel" parent="Margin/VBox/Cards"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBox_card")
+
+[node name="VBox" type="VBoxContainer" parent="Margin/VBox/Cards/Card_Claude"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 9
+
+[node name="TopRow" type="HBoxContainer" parent="Margin/VBox/Cards/Card_Claude/VBox"]
+layout_mode = 2
+
+[node name="NameLabel" type="Label" parent="Margin/VBox/Cards/Card_Claude/VBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.96, 0.72, 0.56, 1)
+theme_override_font_sizes/font_size = 21
+text = "CLAUDE  (ANTHROPIC)"
+
+[node name="StatusLabel" type="Label" parent="Margin/VBox/Cards/Card_Claude/VBox/TopRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.78, 0.42, 1)
+theme_override_font_sizes/font_size = 15
+text = "THINKING"
+
+[node name="ModelLabel" type="Label" parent="Margin/VBox/Cards/Card_Claude/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.7, 0.82, 1)
+theme_override_font_sizes/font_size = 14
+text = "Claude Opus 4"
+
+[node name="TaskLabel" type="Label" parent="Margin/VBox/Cards/Card_Claude/VBox"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "Loading current task..."
+autowrap_mode = 2
+
+[node name="FileLabel" type="Label" parent="Margin/VBox/Cards/Card_Claude/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.88, 1)
+theme_override_font_sizes/font_size = 14
+text = "File: art_bible.md"
+clip_text = true
+
+[node name="ProgressBar" type="ProgressBar" parent="Margin/VBox/Cards/Card_Claude/VBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBox_prog_bg")
+value = 62.0
+show_percentage = false
+
+[node name="MetricsLabel" type="Label" parent="Margin/VBox/Cards/Card_Claude/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.84, 0.92, 1)
+theme_override_font_sizes/font_size = 14
+text = "PROGRESS 62%   •   CPU 42%"
+
+[node name="Sparkline" type="Control" parent="Margin/VBox/Cards/Card_Claude/VBox"]
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("1_spark")
+
+[node name="FeedBar" type="PanelContainer" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBox_feed")
+
+[node name="FeedLabel" type="Label" parent="Margin/VBox/FeedBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.9, 0.96, 0.95)
+theme_override_font_sizes/font_size = 15
+text = "2/3 ACTIVE   |   Connecting to telemetry bridge..."
+clip_text = true

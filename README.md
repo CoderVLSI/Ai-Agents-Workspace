@@ -1,0 +1,79 @@
+<p align="center">
+  <img src="assets/icons/app_icon_256.png" width="96" height="96" alt="AI Agents 3D Office icon" />
+</p>
+
+# AI Agents 3D Office
+
+An interactive 3D studio office showcasing three AI coding agents working side-by-side at custom themed workstations with live, dynamically updated PC monitors and a central wall status hub:
+
+- **Antigravity (Google)** — Pearl-white & silver curved workstation, cyan/blue/violet prism motif (`#00D4FF` / `#4285F4` / `#7C5CFF`)
+- **Codex (OpenAI)** — Matte obsidian chamfered workstation, ultrawide + portrait vertical coding monitors, emerald/mint accents (`#34E5A4` / `#10A37F`)
+- **Claude (Anthropic)** — Oiled walnut desk, cream ceramic dome lamp, terracotta accents, warm amber displays (`#C97A57` / `#FFB969`)
+
+| Blender Cycles Overview | Godot 4.8 Live Runtime |
+| --- | --- |
+| ![Blender Cycles render](assets/renders/render_overview.png) | ![Godot 4.8 runtime screenshot](docs/qa/godot/0_overview.png) |
+
+## Quick Start
+
+### 1. Windows Standalone Executable (`v1.0.0`)
+Download **`AIAgents3DOffice.exe`** (x86-64, embedded icon & PCK, ~104.5 MiB) and **`README_WINDOWS.txt`** from the [**v1.0.0 GitHub Release**](https://github.com/CoderVLSI/Ai-Agents-Workspace/releases/tag/v1.0.0).
+- Runs standalone out-of-the-box with built-in telemetry defaults.
+- **Controls:** Mouse orbit / pan / zoom, `0` Overview, `1` Antigravity, `2` Codex, `3` Claude, `4` Wall Hub, `I` Task Inspector drawer, `R` Reset camera, `H` Toggle HUD.
+- *(Optional)* Launch `bridge\start_telemetry_windows.bat` to drive live animated status updates from Python into both Godot and the Web Viewer.
+
+### 2. Live Telemetry Bridge & Three.js Web Viewer
+Requires Python 3 (zero external deps for the HTTP server; `Pillow` for screen PNG rendering):
+```bash
+# Start live server with simulated agent activity on http://127.0.0.1:8765
+python3 bridge/telemetry_server.py --simulate
+
+# On Windows
+bridge\start_telemetry_windows.bat
+```
+- `GET /` — Interactive Three.js 3D Web Viewer (loads the exact Blender `.glb` exports + live animated Canvas2D monitor textures + Task Editor drawer)
+- `GET /api/status` | `POST /api/status` — Read / update agent tasks, statuses, logs, and metrics
+- `GET /api/screens/<name>.png` — Live rendered PNG screen textures
+
+### 3. Godot 4.8 Project
+Open `godot/project.godot` in **Godot 4.8-stable** (configured with Forward+ desktop / GL Compatibility fallback):
+```bash
+# Refresh synced GLB models and screen PNGs into godot/assets/
+bash godot/sync_assets.sh
+
+# Headless smoke check
+godot4 --headless --path godot --quit
+
+# Re-export Windows x86-64 EXE (native PE icon & metadata embedding)
+godot4 --headless --path godot --export-release "Windows Desktop" ../dist/AIAgents3DOffice.exe
+```
+
+### 4. Blender 4.0.2 Procedural Asset Pipeline
+```bash
+blender --background --factory-startup --python blender/scripts/office_env.py
+blender --background --factory-startup --python blender/scripts/office_props.py
+blender --background --factory-startup --python blender/scripts/build_workstations.py
+blender --background --factory-startup --python blender/scripts/build_agents.py
+blender --background --factory-startup --python blender/scripts/assemble_and_render.py
+```
+
+## Directory Structure
+
+```text
+assets/
+  concepts/     # 5 cohesive 2D concept art & turnaround sheets (16:9)
+  icons/        # Master 1024px icon, resized PNGs (16–512px), multi-res ICO
+  models/       # 8 modular glTF +Y Up .glb exports (office, props, 3 desks, 3 avatars)
+  renders/      # 5 Cycles CPU 1280x720 beauty renders
+  screens/      # 7 live Pillow-rendered PC & wall hub PNG textures
+blender/
+  blend/        # Source .blend files (master_office, office_env, office_props, workstations, agents)
+  scripts/      # Procedural generation, assembly, and render scripts
+bridge/         # agent_status.json, telemetry_server.py, screen_renderer.py, Windows launcher
+dist/           # README_WINDOWS.txt (compiled .exe published via GitHub Releases)
+docs/           # art_bible.md, tooling_status.md, QA screenshots
+godot/          # Godot 4.8 project, scenes, GDScripts, icons, Windows export preset
+web_viewer/     # Interactive Three.js ES-module viewer + favicons
+```
+
+See [docs/art_bible.md](docs/art_bible.md) for palettes, PBR materials, coordinate contracts, and exact `Screen_*` mesh names, and [docs/tooling_status.md](docs/tooling_status.md) for verified environment paths and export commands.

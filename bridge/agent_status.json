@@ -1,0 +1,222 @@
+{
+  "schema_version": "1.0",
+  "studio_name": "AI Agents Studio",
+  "updated_at": "2026-12-29T07:39:11Z",
+  "agents": {
+    "antigravity": {
+      "id": "antigravity",
+      "display_name": "Antigravity",
+      "provider": "Google",
+      "role": "Systems Architect & Orchestrator",
+      "model_name": "Gemini 2.5 Pro",
+      "accent_hex": "#00D4FF",
+      "secondary_hex": "#4285F4",
+      "tertiary_hex": "#7C5CFF",
+      "bg_hex": "#101B2D",
+      "surface_hex": "#15233A",
+      "status": "working",
+      "current_task": "Synthesizing 3D studio scene graph & multi-agent telemetry bridge",
+      "active_file": "web_viewer/index.html",
+      "progress_pct": 74,
+      "cpu_pct": 68.4,
+      "mem_gb": 12.6,
+      "tokens_per_sec": 142,
+      "tasks_completed": 11,
+      "uptime_min": 84,
+      "throughput_history": [
+        42,
+        49,
+        55,
+        51,
+        63,
+        72,
+        68,
+        79,
+        85,
+        76,
+        88,
+        92,
+        84,
+        91,
+        95,
+        89
+      ],
+      "task_graph": [
+        {
+          "id": "env",
+          "label": "Tooling & Skeleton",
+          "state": "done"
+        },
+        {
+          "id": "art",
+          "label": "Concept & Art Bible",
+          "state": "done"
+        },
+        {
+          "id": "glb",
+          "label": "Blender GLB Assets",
+          "state": "active"
+        },
+        {
+          "id": "hud",
+          "label": "Telemetry Bridge",
+          "state": "active"
+        },
+        {
+          "id": "qa",
+          "label": "Visual QA Pass",
+          "state": "queued"
+        }
+      ],
+      "terminal_lines": [
+        "$ python3 bridge/telemetry_server.py --simulate",
+        "[07:15:42] INFO  mounted 3 agent telemetry streams",
+        "[07:15:44] OK    office_env.glb verified (+Y up)",
+        "[07:15:47] INFO  rendering 7 screen PNG textures",
+        "[07:15:51] SYNC  Screen_Antigravity_Main ready",
+        "[07:15:54] SYNC  Screen_Wall_Hub 1280x512 live",
+        "[07:15:58] EXEC  camera presets [0..4] bound"
+      ],
+      "code_snippet": "async function bindMonitorMesh(root, nodeName, canvas) {\n  const mesh = root.getObjectByName(nodeName);\n  if (!mesh) return false;\n  const tex = new THREE.CanvasTexture(canvas);\n  tex.colorSpace = THREE.SRGBColorSpace;\n  tex.flipY = false; // glTF UV convention\n  mesh.material = new THREE.MeshStandardMaterial({\n    map: tex, emissive: 0xffffff, emissiveMap: tex,\n    emissiveIntensity: 0.92, roughness: 0.18\n  });\n  return true;\n}",
+      "updated_at": "2026-12-29T07:16:00Z"
+    },
+    "codex": {
+      "id": "codex",
+      "display_name": "Codex",
+      "provider": "OpenAI",
+      "role": "Core Runtime & Test Engineer",
+      "model_name": "o3-codex",
+      "accent_hex": "#34E5A4",
+      "secondary_hex": "#10A37F",
+      "tertiary_hex": "#86F2C9",
+      "bg_hex": "#0F1616",
+      "surface_hex": "#151F1F",
+      "status": "working",
+      "current_task": "Validating GLB chunks, mesh names & MIME headers",
+      "active_file": "bridge/telemetry_server.py",
+      "progress_pct": 86,
+      "cpu_pct": 74.2,
+      "mem_gb": 9.8,
+      "tokens_per_sec": 118,
+      "tasks_completed": 14,
+      "uptime_min": 84,
+      "throughput_history": [
+        58,
+        62,
+        60,
+        74,
+        71,
+        69,
+        80,
+        77,
+        83,
+        86,
+        79,
+        84,
+        88,
+        82,
+        85,
+        90
+      ],
+      "test_suite": [
+        {
+          "name": "test_glb_header_magic",
+          "status": "PASS",
+          "ms": 4
+        },
+        {
+          "name": "test_screen_mesh_names",
+          "status": "PASS",
+          "ms": 9
+        },
+        {
+          "name": "test_api_get_status_json",
+          "status": "PASS",
+          "ms": 12
+        },
+        {
+          "name": "test_api_post_partial_merge",
+          "status": "PASS",
+          "ms": 18
+        },
+        {
+          "name": "test_glb_mime_gltf_binary",
+          "status": "PASS",
+          "ms": 6
+        },
+        {
+          "name": "test_screen_png_dimensions",
+          "status": "RUN",
+          "ms": 23
+        }
+      ],
+      "terminal_lines": [
+        "$ pytest -q tests/test_bridge_contract.py",
+        "collecting ... collected 6 items",
+        "[PASS] glTF magic == 0x46546C67 (v2)",
+        "[PASS] GET /api/status -> 200 JSON",
+        "[PASS] POST /api/status -> atomic merge",
+        "[PASS] *.glb -> model/gltf-binary",
+        "[RUN ] checking 7 Screen_* UV ratios..."
+      ],
+      "code_snippet": "@@ -48,6 +48,11 @@ class TelemetryHandler(BaseHTTPRequestHandler):\n-    MIME_MAP = {'.png': 'image/png'}\n+    MIME_MAP = {\n+        '.png': 'image/png',\n+        '.glb': 'model/gltf-binary',\n+        '.gltf': 'model/gltf+json',\n+        '.js': 'text/javascript; charset=utf-8',\n+    }\n+    def send_json(self, code, payload):\n+        body = json.dumps(payload, indent=2).encode('utf-8')\n+        self.send_response(code)",
+      "updated_at": "2026-12-29T07:39:11Z"
+    },
+    "claude": {
+      "id": "claude",
+      "display_name": "Claude",
+      "provider": "Anthropic",
+      "role": "Art Direction, Shaders & Narrative",
+      "model_name": "Claude Opus 4",
+      "accent_hex": "#C97A57",
+      "secondary_hex": "#FFB969",
+      "tertiary_hex": "#EFE7DA",
+      "bg_hex": "#231A15",
+      "surface_hex": "#2E221B",
+      "status": "thinking",
+      "current_task": "Calibrating walnut lighting & warm amber UI contrast",
+      "active_file": "docs/art_bible.md",
+      "progress_pct": 62,
+      "cpu_pct": 41.7,
+      "mem_gb": 11.2,
+      "tokens_per_sec": 96,
+      "tasks_completed": 9,
+      "uptime_min": 84,
+      "throughput_history": [
+        36,
+        44,
+        52,
+        48,
+        57,
+        61,
+        58,
+        65,
+        62,
+        69,
+        64,
+        71,
+        67,
+        70,
+        68,
+        73
+      ],
+      "reasoning_trace": [
+        "1. Balance key/fill ratio at 3:1 so warm walnut grain stays readable.",
+        "2. Keep monitor emissive slightly under 1.0 to avoid bloom clipping text.",
+        "3. Separate bezel meshes from Screen_* display planes for clean live swaps.",
+        "4. Match terracotta desk accents with low-roughness ceramic lamp highlights."
+      ],
+      "terminal_lines": [
+        "> reviewing studio lighting & palette harmony...",
+        "  antigravity : #00D4FF / #4285F4 cool prism",
+        "  codex       : #34E5A4 / #10A37F obsidian mint",
+        "  claude      : #C97A57 / #FFB969 warm amber",
+        "  hub_board   : 1280x512 balanced telemetry",
+        "  note: text contrast >= 8.2:1 on all panels",
+        "  status: tuning walnut & brass roughness"
+      ],
+      "code_snippet": "# Material Calibration Notes\n\n## Studio Desk Trio\n- **Antigravity**: Pearl matte white (`roughness: 0.26`),\n  electric cyan underglow (`#00D4FF`, `emission: 3.5`).\n- **Codex**: Matte obsidian charcoal (`roughness: 0.48`),\n  crisp mint LED edge (`#34E5A4`, `emission: 3.2`).\n- **Claude**: Warm oiled walnut (`roughness: 0.42`),\n  cream ceramic dome lamp (`#EFE7DA`, `roughness: 0.34`).",
+      "updated_at": "2026-12-29T07:16:00Z"
+    }
+  }
+}
