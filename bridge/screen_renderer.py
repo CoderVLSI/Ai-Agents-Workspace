@@ -27,6 +27,10 @@ from typing import Dict, List, Optional, Tuple
 try:
     from PIL import Image, ImageDraw, ImageFont
 except ImportError as exc:
+    # The telemetry server can still serve live session data and the WebGL
+    # viewer without the optional PNG renderer.
+    if __name__ != "__main__":
+        raise
     raise SystemExit(
         "Pillow is required for bridge/screen_renderer.py. "
         "Install with: pip install pillow"
