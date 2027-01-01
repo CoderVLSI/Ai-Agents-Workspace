@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 // Floor-space controller. +Z is the front of the studio and of the HR model.
 const BODY_RADIUS = 0.28;
 const STRIDE = 1.42; // metres per full left/right cycle
@@ -60,11 +62,33 @@ export function createWalker(root, workstations) {
   }
 
   let rig, restY, phase = 0, weight = 0;
-  function attach(model) {
+  const actions = new Map();
+  let mixer, action;
+  function attach(model, clips) {
     const pivots = ['Torso', 'Head', 'Arm_L', 'Arm_R', 'Leg_L', 'Leg_R', 'Shin_L', 'Shin_R'];
     rig = Object.fromEntries(pivots.map(name => [name, model.getObjectByName(name)]));
     restY = rig.Torso.position.y;
+    mixer = new THREE.AnimationMixer(model);
+    for (const clip of clips) {
+      actions.set(clip.name, mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1));
+    }
     root.add(model);
+  }
+
+  function stopAction() {
+    // Deactivation restores all bound properties, including the hidden mug.
+    action?.stop();
+    action = null;
+  }
+
+  function playAction(name) {
+    const next = actions.get(name);
+    if (!next) return;
+    stopAction();
+    // Let the mixer capture neutral transforms, never a mid-stride pose.
+    weight = 0;
+    animate(0);
+    action = next.reset().play();
   }
 
   function animate(t) {
@@ -87,6 +111,12 @@ export function createWalker(root, workstations) {
   }
 
   function update(dt, t, right, forward, azimuth) {
+    if (right || forward) stopAction();
+    if (action) {
+      mixer.update(dt);
+      if (!action.isRunning()) stopAction();
+      return;
+    }
     const x = position.x, z = position.z;
     if (right || forward) {
       const step = SPEED * dt / Math.hypot(right, forward);
@@ -112,5 +142,5 @@ export function createWalker(root, workstations) {
     if (rig) animate(t);
   }
 
-  return { attach, update, nearbyAgent };
+  return { attach, update, nearbyAgent, playAction, stopAction };
 }

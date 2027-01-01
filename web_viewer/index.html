@@ -403,13 +403,14 @@
     <button class="cam-btn" data-cam="codex"><span class="cam-key">2</span>Codex</button>
     <button class="cam-btn" data-cam="claude"><span class="cam-key">3</span>Claude</button>
     <button class="cam-btn" data-cam="hub"><span class="cam-key">4</span>Wall Hub</button>
-    <button class="cam-btn" data-cam="walk" title="Walk with WASD or arrow keys"><span class="cam-key">5</span>HR Walk</button>
+    <button class="cam-btn" data-cam="walk" title="WASD or arrows to walk · Z to wake up · C for coffee"><span class="cam-key">5</span>HR Walk</button>
   </div>
 
   <!-- Loading / Diagnostics Pill -->
   <div class="load-status" id="load-status">Initializing WebGL studio...</div>
   <div class="load-status walk-hint" id="walk-hint" hidden>
-    <span class="cam-key">WASD</span>Walk · Drag to orbit · Scroll to zoom
+    <span class="cam-key">WASD</span>Walk · <span class="cam-key">Z</span>Wake up · <span class="cam-key">C</span>Coffee
+    <div class="orbit-hint">Drag to orbit · Scroll to zoom</div>
   </div>
   <button class="load-status inspect-prompt" id="inspect-prompt" hidden>
     <span class="inspect-row">
@@ -1360,7 +1361,7 @@
         }},
         { url: '/assets/models/hr_lead.glb', onLoad: (gltf) => {
           enableShadows(gltf.scene);
-          walker.attach(gltf.scene);
+          walker.attach(gltf.scene, gltf.animations);
         }},
       ];
 
@@ -1485,7 +1486,7 @@
         frameView();
         if (showInspection) inspector.querySelector('.inspection-body').scrollTop = 0;
       }
-      prompt.hidden = editing || inspecting !== null || !nearby;
+      prompt.hidden = editing || currentCamera !== 'walk' || !nearby;
       hint.hidden = editing || !prompt.hidden || currentCamera !== 'walk';
       loadStatusEl.hidden = !prompt.hidden || !hint.hidden || showInspection;
       if (!showInspection && prompt.hidden) return;
@@ -1530,6 +1531,7 @@
     const walkOffset = new THREE.Vector3(0, 1.4, 2.77);
     let camAnim = null;
     function focusCamera(presetKey, inspect = false) {
+      walker.stopAction();
       const walk = presetKey === 'walk';
       if (walk && !inspecting) {
         walkOffset.setFromSphericalCoords(3.1, 1.1, controls.getAzimuthalAngle());
@@ -1652,8 +1654,12 @@
         pressed.add(key);
       } else if (!e.repeat) {
         if (shortcuts[key]) focusCamera(shortcuts[key]);
+        else if ((key === 'z' || key === 'c') && !pressed.size) {
+          if (currentCamera !== 'walk') focusCamera('walk');
+          walker.playAction(key === 'z' ? 'Wake' : 'Coffee');
+        }
         else if (inspecting && (key === 'escape' || key === 'e')) focusCamera('walk');
-        else if (key === 'e' && nearby) focusCamera(nearby, true);
+        else if (key === 'e' && !prompt.hidden) focusCamera(nearby, true);
         else if (key === 'e' && currentCamera !== 'walk') toggleDrawer();
       }
     });

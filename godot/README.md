@@ -51,7 +51,7 @@ xvfb-run -a godot --path godot --rendering-driver opengl3
 # Expect 9/9 GLBs, 7/7 screens and 3/3 seated avatars
 godot --headless --path godot --quit-after 3
 
-# Exercise movement, collision, live previews and desk visits without an HTTP server
+# Exercise walking, Wake/Coffee playback, interruptions and desk visits offline
 godot --headless --path godot --fixed-fps 60 --script res://tests/hr_walk.gd
 ```
 
@@ -69,6 +69,8 @@ godot --headless --path godot --fixed-fps 60 --script res://tests/hr_walk.gd
 | `5` / HR Walk dock button | Follow the HR lead |
 | `WASD` | Enter HR Walk from any view and move relative to the camera |
 | Arrow keys | Walk while following; otherwise pan the camera |
+| `Z` | Wake up with a stretch |
+| `C` | Take a sip of coffee |
 | `E` | Inspect the nearest seated agent within 1.6 m, or return from a visit |
 | `Esc` | Return from a visit |
 | Left-drag / Right-drag | Orbit camera |
@@ -77,6 +79,8 @@ godot --headless --path godot --fixed-fps 60 --script res://tests/hr_walk.gd
 | `I` | Toggle Task Inspector Drawer (status switch & live task editor) |
 | `H` | Toggle HUD overlay visibility |
 | Top-right `Live UI` button | Toggle live `SubViewport` UI vs static `assets/screens/*.png` fallback |
+
+`Z` and `C` switch to HR Walk and play once. You can orbit and zoom during the animation. Walking, changing views, opening the Inspector or starting another action interrupts it.
 
 Movement and shortcuts pause while editing a task. Press Enter to submit a nonempty task and release text focus.
 
@@ -99,7 +103,7 @@ godot/
 ├── tests/hr_walk.gd             # Headless gameplay regression test
 └── scripts/
     ├── main_office.gd           # GLB loader, art_bible.md placement, screen & rig wiring
-    ├── hr_lead.gd               # CharacterBody3D movement and distance-driven gait
+    ├── hr_lead.gd               # CharacterBody3D movement, procedural gait and action clips
     ├── office_floor.gd          # Room and furniture collision, nearest seated agent
     ├── office_camera.gd         # Smooth orbit/pan/zoom camera + [0]-[5] presets
     ├── agent_monitor.gd         # Live SubViewport screen updater (auto-aspect + PNG fallback)
@@ -126,6 +130,7 @@ godot/
   - `Screen_Wall_Hub` (at `(0.0, 1.85, -4.3)`)
 - **Avatar Animation Nodes:** `Head`, `Torso`, `Arm_L`, `Arm_R` (plus optional `Visor` emission pulsing).
 - **HR lead:** `hr_lead.glb` faces +Z with feet at the origin. Spawns at `(1.35, 0, 1.35)`, yaw `-0.18 rad`. Neutral pivots: `Torso`, `Head`, `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R`, `Shin_L`, `Shin_R`.
+- **HR actions:** `Wake` and `Coffee` are non-looping clips using `Elbow_L`, `Elbow_R` and the `Mug` prop. Keep both endpoints neutral with the mug scaled to `0.001` so stopping and completing a clip both restore the walking pose.
 
 ---
 

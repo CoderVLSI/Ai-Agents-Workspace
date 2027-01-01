@@ -88,6 +88,12 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _camera.is_editing():
 		return
+	var wake := event.is_action_pressed("hr_wake", false, true)
+	if wake or event.is_action_pressed("hr_coffee", false, true):
+		if _camera.get_active_preset() != "walk":
+			_camera.apply_preset("walk")
+		_lead.play_action(&"Wake" if wake else &"Coffee")
+		return
 	var inspect := event.is_action_pressed("inspect_nearby")
 	if _visiting and (inspect or event.is_action_pressed("ui_cancel")):
 		_camera.apply_preset("walk")
@@ -100,6 +106,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_preset_changed(id: String) -> void:
+	_lead.stop_action()
 	if id != "custom":
 		# Never put the player between a desk/hub camera and its screens.
 		_lead.visible = id in ["overview", "walk"]
@@ -218,6 +225,7 @@ func _connect_signals() -> void:
 		_on_connection_changed(init_src, init_src == "http" or init_src == "file")
 		_on_status_updated(_bridge.get_agents(), {"source": init_src})
 	if _hud:
+		_hud.inspector_opened.connect(_lead.stop_action)
 		_hud.focus_requested.connect(func(pid: String):
 			if _camera:
 				_camera.apply_preset(pid)

@@ -8,6 +8,7 @@ class_name HUDController
 ##   - Right-side collapsible Task Inspector Drawer (status switch + live task update POST)
 
 signal focus_requested(preset_id: String)
+signal inspector_opened
 signal agent_patch_requested(agent_id: String, patch: Dictionary)
 signal screen_fallback_toggled(use_fallback: bool)
 
@@ -94,9 +95,9 @@ func set_active_preset(preset_id: String, visiting := false) -> void:
 	if visiting:
 		_hint.text = "E / Esc: Return to HR Walk  ·  I: Inspector  ·  H: HUD"
 	elif preset_id == "walk":
-		_hint.text = "WASD / Arrows: Walk  ·  Drag: Orbit  ·  Scroll: Zoom  ·  E: Inspect  ·  0: Overview"
+		_hint.text = "WASD / Arrows: Walk  ·  E: Inspect  ·  Z: Wake up  ·  C: Coffee  ·  Drag: Orbit  ·  Scroll: Zoom  ·  0: Overview"
 	else:
-		_hint.text = "WASD: Walk  ·  Drag: Orbit  ·  Shift+drag: Pan  ·  Scroll: Zoom  ·  0–5  ·  I: Inspector  ·  H: HUD"
+		_hint.text = "WASD: Walk  ·  Z: Wake up  ·  C: Coffee  ·  Drag: Orbit  ·  Shift+drag: Pan  ·  Scroll: Zoom  ·  I: Inspector  ·  H: HUD"
 	for item in PRESETS:
 		var pid: String = item["id"]
 		if not _preset_buttons.has(pid):
@@ -514,6 +515,7 @@ func set_inspector_open(open: bool) -> void:
 	_inspector_open = open
 	_inspector_panel.visible = open
 	if open:
+		inspector_opened.emit()
 		_hud_root.show()
 		_refresh_inspector()
 

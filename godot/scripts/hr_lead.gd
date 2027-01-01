@@ -6,6 +6,7 @@ const WALK_SPEED := 1.75
 const STRIDE_LENGTH := 1.42 # meters per complete left/right cycle
 
 var _model: Node3D
+var _player: AnimationPlayer
 var _torso: Node3D
 var _head: Node3D
 var _arm_l: Node3D
@@ -38,10 +39,39 @@ func bind_model(model: Node3D) -> void:
 		return
 	_torso_rest_y = _torso.position.y
 	_model = model
+	_player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+
+
+func play_action(clip: StringName) -> void:
+	if not _player or not _player.has_animation(clip):
+		push_warning("[HRLead] Missing animation: " + clip)
+		return
+	stop_action()
+	# The importer drops constant tracks. Reset the gait first so even joints
+	# not keyed by this clip (e.g. the knees) start at rest.
+	_blend = 0.0
+	_model.position.y = 0.0
+	_torso.position.y = _torso_rest_y
+	for pivot in [_torso, _head, _arm_l, _arm_r, _leg_l, _leg_r, _shin_l, _shin_r]:
+		pivot.rotation = Vector3.ZERO
+	_player.play(clip)
+	_player.seek(0.0, true)
+
+
+func stop_action() -> void:
+	if _player and _player.is_playing():
+		# Both ends of each clip are neutral. A stop alone would freeze the
+		# elbows and leave the coffee mug visible after an interruption.
+		_player.seek(0.0, true)
+		_player.stop()
 
 
 func walk(direction: Vector3, delta: float) -> void:
 	velocity = direction * WALK_SPEED
+	if _player and _player.is_playing():
+		if velocity.is_zero_approx():
+			return
+		stop_action()
 	var travel := Vector3.ZERO
 	if not velocity.is_zero_approx():
 		move_and_slide()

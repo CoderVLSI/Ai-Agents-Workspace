@@ -9,6 +9,7 @@
 }
 .walk-hint { color: var(--text); }
 .walk-hint .cam-key { margin-right: 5px; }
+.orbit-hint { color: var(--muted); margin-top: 6px; }
 .inspect-prompt {
   width: min(385px, calc(100vw - 32px));
   max-width: none;

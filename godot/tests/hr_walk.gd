@@ -11,7 +11,7 @@ func _initialize() -> void:
 
 func _physics_process(_delta: float) -> bool:
 	_ticks += 1
-	if _ticks > 1200:
+	if _ticks > 1800:
 		push_error("HR walk test timed out")
 		quit(1)
 	return false
@@ -23,11 +23,12 @@ func _check(ok: bool, description: String) -> void:
 		push_error(description)
 
 
-func _key(code: Key, pressed: bool) -> void:
+func _key(code: Key, pressed: bool, echo := false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
 	event.physical_keycode = code
 	event.pressed = pressed
+	event.echo = echo
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
@@ -48,6 +49,52 @@ func _mouse(button: MouseButton, pressed: bool) -> void:
 func _wait(ticks: int) -> void:
 	for i in ticks:
 		await physics_frame
+
+
+func _check_actions(office: MainOffice) -> void:
+	var lead := office._lead
+	var player := lead._player
+	var left := lead.find_child("Elbow_L", true, false) as Node3D
+	var right := lead.find_child("Elbow_R", true, false) as Node3D
+	var mug := lead.find_child("Mug", true, false) as Node3D
+	if not (player and left and right and mug and player.has_animation("Wake") and player.has_animation("Coffee")):
+		_check(false, "Expected Wake, Coffee, elbows and mug on HR lead")
+		return
+
+	_key(KEY_Z, true)
+	var idle_time := lead._time
+	await _wait(120)
+	_check(office._camera.get_active_preset() == "walk" and player.current_animation == "Wake", "Z should wake up in follow view")
+	_check(lead._time == idle_time and left.rotation.length() > 0.5 and right.rotation.length() > 0.5, "Wake should own the rig")
+	_key(KEY_Z, true, true)
+	_key(KEY_Z, false)
+	_check(player.current_animation_position > 1.8, "Held key restarted the clip")
+	_tap(KEY_C)
+	await _wait(120)
+	_check(player.current_animation == "Coffee" and mug.scale.x > 0.95 and right.rotation.length() > 1.0, "C should raise the mug")
+	_check(left.rotation.is_zero_approx() and lead._arm_l.rotation.is_zero_approx(), "Coffee retained the stretch")
+	_tap(KEY_Z)
+	_check(mug.scale.x < 0.002 and mug.rotation.is_zero_approx(), "Interrupting the sip should stow the mug")
+	await _wait(100)
+	_key(KEY_W, true)
+	await _wait(8)
+	_key(KEY_W, false)
+	_check(not player.is_playing() and left.rotation.is_zero_approx() and right.rotation.is_zero_approx(), "Walking should release both elbows")
+	_check(lead._blend > 0.5 and absf(lead._arm_l.rotation.z) < 0.01, "Procedural walk should resume cleanly")
+	_tap(KEY_C)
+	await _wait(65)
+	_tap(KEY_4)
+	_check(not player.is_playing() and mug.scale.x < 0.002 and right.rotation.is_zero_approx(), "Preset should interrupt coffee")
+	_tap(KEY_C)
+	await _wait(30)
+	_check(office._camera.get_active_preset() == "walk" and player.is_playing(), "C should leave the hub for HR Walk")
+	idle_time = lead._time
+	await _wait(ceili(player.current_animation_length * 60))
+	_check(not player.is_playing() and lead._time > idle_time, "Natural completion should resume idle")
+	_check(mug.scale.x < 0.002 and right.rotation.is_zero_approx(), "Natural completion should leave a neutral rig")
+	_tap(KEY_Z)
+	await _wait(ceili(player.current_animation_length * 60) + 8)
+	_check(not player.is_playing() and left.rotation.is_zero_approx() and right.rotation.is_zero_approx(), "Wake should finish with both elbows relaxed")
 
 
 func _run() -> void:
@@ -86,7 +133,10 @@ func _run() -> void:
 	bridge._apply_payload({"codex": {"current_task": "Check the build", "status": "thinking"}}, "file")
 	_check(hud._prompt_task.text == "Check the build" and hud._prompt_status.text == "THINKING", "Prompt should update from bridge")
 	var stopped := lead.position
+	_tap(KEY_C)
+	await _wait(60)
 	_tap(KEY_E)
+	_check(lead._player != null and not lead._player.is_playing(), "Inspecting should interrupt coffee")
 	_check(camera.get_active_preset() == "codex" and not lead.visible, "Inspect Codex preset")
 	_check(hud._inspector_panel.visible and hud._insp_task_input.text == "Check the build", "Inspect live task")
 	hud._insp_task_input.grab_focus()
@@ -94,6 +144,8 @@ func _run() -> void:
 	_tap(KEY_E)
 	_tap(KEY_5)
 	_tap(KEY_H)
+	_tap(KEY_Z)
+	_tap(KEY_C)
 	await _wait(4)
 	_key(KEY_W, false)
 	_check(camera.get_active_preset() == "codex" and hud._hud_root.visible, "Shortcuts fired during task editing")
@@ -172,5 +224,6 @@ func _run() -> void:
 	_tap(KEY_0)
 	await _wait(2)
 	_check(wall != null and (camera.cull_mask & wall.layers) != 0, "Overview should restore the glass wall")
+	await _check_actions(office)
 	print("HR walk test: %d failure(s)" % _failures)
 	quit(1 if _failures else 0)
