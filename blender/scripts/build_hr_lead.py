@@ -11,7 +11,7 @@ import sys
 
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_agents as geo
@@ -217,9 +217,13 @@ def build_arm(torso, sign, side):
         (249, sign*101, 28, 36, -37), (282, sign*106, 26, 33, -32),
         (334, sign*111, 24, 29, -29), (360, sign*113, 24, 27, -28),
         (371, sign*113, 22, 25, -26), (378, sign*113, 24, 26, -26),
-        (382, sign*113, 25, 27, -28), (400, sign*113, 25, 29, -26),
-        (405, sign*113, 24, 29, -25),
+        (386, sign*113, 23, 25, -24), (398, sign*113, 18, 20, -19),
+        (405, sign*113, 8, 10, -9),
     ], outfit, sleeve_uv)
+    arm = joint("Elbow_" + side, arm, sign*113, 390, 0)
+    loft("Cuff", arm, [(368, sign*113, 13, 14, -14), (377, sign*113, 23, 26, -26),
+                       (382, sign*113, 25, 27, -28), (400, sign*113, 25, 29, -26),
+                       (405, sign*113, 24, 29, -25)], outfit, sleeve_uv)
     loft("Forearm", arm, [(397, sign*113, 19, 24, -19), (414, sign*113, 21, 27, -18),
                           (441, sign*114, 18, 30, -11), (476, sign*113, 14, 34, 1),
                           (504, sign*112, 12, 40, 11), (523, sign*112, 12, 42, 13)], [skin])
@@ -248,7 +252,9 @@ def build_leg(root, sign, side):
 
     def denim_uv(row, u, v):
         y, x, r = row[:3]
-        return ((286+x+u*r*0.86, max(541, y)), (287-x-u*r*0.88, max(534, y+5)))
+        # Keep the photographed fingertips off the jeans when arms lift.
+        span = min(r*0.86, 75-abs(x)) if y < 590 else r*0.86
+        return ((286+x+u*span, max(541, y)), (287-x-u*r*0.88, max(534, y+5)))
 
     loft("Jeans", thigh, [
         (476, sign*44, 38, 50, -50), (508, sign*46, 48, 60, -64),
@@ -277,6 +283,86 @@ def build_leg(root, sign, side):
         line("Lace", shin, sole, (x-12, y, depth), (x+12, y+4, depth+4), 1.5)
 
 
+def build_mug():
+    # Pivot the cup around the handle, at the centre of the right palm.
+    mug = joint("Mug", bpy.data.objects["Elbow_R"], -113, 539, 29)
+    glaze = geo.make_mat("Teal glaze", "#14606D", roughness=0.24)
+    coffee = geo.make_mat("Espresso", "#401B0D", roughness=0.25)
+    loft("Ceramic", mug, [(515, -77, 23, 52, 6), (519, -77, 23, 52, 6),
+                          (559, -77, 20, 49, 9), (564, -77, 17, 46, 12)], [glaze], steps=1)
+    geo.add_torus("Lip", 22*UNIT, 1.7*UNIT, ivory, collection, mug, (36*UNIT, 0, 24*UNIT))
+    geo.add_cylinder("Coffee surface", 20*UNIT, 20*UNIT, UNIT, coffee, collection, mug,
+                     (36*UNIT, 0, 24*UNIT), segs=32)
+    geo.add_torus("Handle", 14*UNIT, 3*UNIT, glaze, collection, mug,
+                  (10*UNIT, 0, 0), (math.pi/2, 0, 0))
+    mug.scale = (0.001,) * 3
+    return mug
+
+
+def animate(mug):
+    """Export matching NLA track names as two reusable glTF clips."""
+    scene = bpy.context.scene
+    scene.render.fps = 24
+    scene.frame_end = 100
+    parts = bpy.data.objects
+    head = parts["Head"]
+    for clip in ("Wake", "Coffee"):
+        actors = [torso, head, parts["Arm_R"], parts["Elbow_R"]]
+        actors += [parts["Arm_L"], parts["Elbow_L"]] if clip == "Wake" else [mug]
+        for obj in actors:
+            obj.rotation_mode = "QUATERNION"
+        if clip == "Wake":
+            # Sleepy nod, raise both arms, reach up and lean to each side.
+            for frame, nod, reach, lean in [
+                (1, 0, 0, 0), (14, 0.48, 0.05, 0), (25, 0.31, 0.32, 0),
+                (43, -0.32, 0.98, -0.08), (53, -0.3, 1, -0.12),
+                (68, -0.21, 0.97, 0.1), (85, 0.14, 0.36, 0), (100, 0, 0, 0),
+            ]:
+                head.rotation_quaternion = Euler((nod, -lean, 0)).to_quaternion()
+                torso.rotation_quaternion = Euler((nod*0.27, lean, 0)).to_quaternion()
+                for side, sign in [("L", 1), ("R", -1)]:
+                    parts["Arm_"+side].rotation_quaternion = Euler(
+                        (-0.22*reach, -sign*2.58*reach, 0)).to_quaternion()
+                    parts["Elbow_"+side].rotation_quaternion = Euler(
+                        (-0.3*reach, -sign*0.79*reach, 0)).to_quaternion()
+                for obj in actors:
+                    obj.keyframe_insert("rotation_quaternion", frame=frame)
+        else:
+            # Specify the forearm pitch in torso space, then compensate at
+            # the elbow and handle so the mug stays level until the sip.
+            for frame, lift, yaw, bend, inward, tilt, nod, size in [
+                (1, 0, 0, 0, 0, 0, 0, 0.001), (10, 0.24, -0.14, 0.67, 0, 0, 0.16, 0.001),
+                (17, 0.28, -0.14, 1.12, 0, 0, 0.21, 1),
+                (30, 0.38, 0.03, 2.15, 0.14, 0, 0.22, 1),
+                (46, 1.08, 0.19, 3.13, 0.35, 0.16, 0.04, 1),
+                (56, 1.09, 0.19, 3.16, 0.35, 0.46, -0.11, 1),
+                (63, 1.08, 0.19, 3.15, 0.35, 0.4, -0.08, 1),
+                (76, 0.45, 0.05, 2.34, 0.15, 0, 0.12, 1),
+                (88, 0.25, -0.12, 1.1, 0, 0, 0.1, 1),
+                (95, 0.15, -0.08, 0.53, 0, 0, 0.04, 0.001), (100, 0, 0, 0, 0, 0, 0, 0.001),
+            ]:
+                upper = Euler((-lift, 0, yaw)).to_quaternion()
+                forearm = Euler((-bend, inward, 0)).to_quaternion()
+                parts["Arm_R"].rotation_quaternion = upper
+                parts["Elbow_R"].rotation_quaternion = upper.inverted() @ forearm
+                mug.rotation_quaternion = forearm.inverted() @ Euler((tilt, 0, 0)).to_quaternion()
+                mug.scale = (size,) * 3
+                mug.keyframe_insert("scale", frame=frame)
+                head.rotation_quaternion = Euler((nod, 0, -nod*0.7)).to_quaternion()
+                torso.rotation_quaternion = Euler((nod*0.16, 0, 0)).to_quaternion()
+                for obj in actors:
+                    obj.keyframe_insert("rotation_quaternion", frame=frame)
+        for obj in actors:
+            data = obj.animation_data
+            action = data.action
+            data.action = None
+            track = data.nla_tracks.new()
+            track.name = clip
+            track.strips.new(clip, 1, action)
+            track.mute = True
+    scene.frame_set(1)
+
+
 if __name__ == "__main__":
     geo.clear_scene()
     collection = geo.make_collection("HR Lead")
@@ -297,5 +383,8 @@ if __name__ == "__main__":
     for sign, side in [(1, "L"), (-1, "R")]:
         build_arm(torso, sign, side)
         build_leg(root, sign, side)
+    animate(build_mug())
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "blender/blend/hr_lead.blend"), compress=True)
-    geo.export_collection_glb(collection, "hr_lead.glb")
+    bpy.ops.export_scene.gltf(filepath=str(ROOT / "assets/models/hr_lead.glb"),
+                              export_format="GLB", export_yup=True,
+                              export_animation_mode="NLA_TRACKS")
