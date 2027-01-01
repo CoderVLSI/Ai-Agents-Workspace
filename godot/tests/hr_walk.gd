@@ -11,7 +11,7 @@ func _initialize() -> void:
 
 func _physics_process(_delta: float) -> bool:
 	_ticks += 1
-	if _ticks > 1800:
+	if _ticks > 2400:
 		push_error("HR walk test timed out")
 		quit(1)
 	return false
@@ -51,6 +51,42 @@ func _wait(ticks: int) -> void:
 		await physics_frame
 
 
+func _check_idle_face(lead: HRLead) -> void:
+	var face := lead._face
+	if not face:
+		_check(false, "Expected a Face mesh with Blink and Smile")
+		return
+	var peak_blink := 0.0
+	var closed_ticks := 0
+	var reopened := false
+	var min_smile := 1.0
+	var max_smile := 0.0
+	# Covers the longest initial blink delay plus reopening, independent of RNG.
+	for i in 255:
+		await physics_frame
+		var blink := face.get_blend_shape_value(lead._blink)
+		peak_blink = maxf(peak_blink, blink)
+		if blink > 0.5:
+			closed_ticks += 1
+		elif peak_blink > 0.95 and blink < 0.01:
+			reopened = true
+			break
+		var smile := face.get_blend_shape_value(lead._smile)
+		min_smile = minf(min_smile, smile)
+		max_smile = maxf(max_smile, smile)
+	_check(reopened and closed_ticks < 15, "Idle blink should close briefly and reopen")
+	_check(max_smile - min_smile > 0.05 and max_smile < 0.4, "Idle smile should vary subtly")
+
+
+func _sample_expression(lead: HRLead, shape: int, ticks: int) -> Vector2:
+	var peak := Vector2.ZERO
+	for i in ticks:
+		await physics_frame
+		peak.x = maxf(peak.x, lead._face.get_blend_shape_value(lead._blink))
+		peak.y = maxf(peak.y, lead._face.get_blend_shape_value(shape))
+	return peak
+
+
 func _check_actions(office: MainOffice) -> void:
 	var lead := office._lead
 	var player := lead._player
@@ -60,27 +96,40 @@ func _check_actions(office: MainOffice) -> void:
 	if not (player and left and right and mug and player.has_animation("Wake") and player.has_animation("Coffee")):
 		_check(false, "Expected Wake, Coffee, elbows and mug on HR lead")
 		return
+	var face := lead._face
+	if not face:
+		return
+	var yawn := face.find_blend_shape_by_name(&"Yawn")
+	var sip := face.find_blend_shape_by_name(&"Sip")
+	if yawn < 0 or sip < 0:
+		_check(false, "Missing Yawn or Sip shape")
+		return
 
 	_key(KEY_Z, true)
 	var idle_time := lead._time
-	await _wait(120)
+	var wake_peak := await _sample_expression(lead, yawn, 120)
+	_check(wake_peak.x > 0.5 and wake_peak.y > 0.5, "Wake should close the eyes and yawn; got %s" % wake_peak)
 	_check(office._camera.get_active_preset() == "walk" and player.current_animation == "Wake", "Z should wake up in follow view")
 	_check(lead._time == idle_time and left.rotation.length() > 0.5 and right.rotation.length() > 0.5, "Wake should own the rig")
 	_key(KEY_Z, true, true)
 	_key(KEY_Z, false)
 	_check(player.current_animation_position > 1.8, "Held key restarted the clip")
 	_tap(KEY_C)
-	await _wait(120)
+	_check(face.get_blend_shape_value(yawn) < 0.01, "Coffee should clear the yawn")
+	var coffee_peak := await _sample_expression(lead, sip, 120)
+	_check(coffee_peak.y > 0.4, "Coffee should purse the lips; got %f" % coffee_peak.y)
 	_check(player.current_animation == "Coffee" and mug.scale.x > 0.95 and right.rotation.length() > 1.0, "C should raise the mug")
 	_check(left.rotation.is_zero_approx() and lead._arm_l.rotation.is_zero_approx(), "Coffee retained the stretch")
 	_tap(KEY_Z)
 	_check(mug.scale.x < 0.002 and mug.rotation.is_zero_approx(), "Interrupting the sip should stow the mug")
+	_check(face.get_blend_shape_value(sip) < 0.01, "Interrupting coffee should release the lips")
 	await _wait(100)
 	_key(KEY_W, true)
 	await _wait(8)
 	_key(KEY_W, false)
 	_check(not player.is_playing() and left.rotation.is_zero_approx() and right.rotation.is_zero_approx(), "Walking should release both elbows")
 	_check(lead._blend > 0.5 and absf(lead._arm_l.rotation.z) < 0.01, "Procedural walk should resume cleanly")
+	_check(face.get_blend_shape_value(yawn) < 0.01 and face.get_blend_shape_value(lead._smile) > 0.01, "Walking should release the yawn and resume smiling")
 	_tap(KEY_C)
 	await _wait(65)
 	_tap(KEY_4)
@@ -89,12 +138,15 @@ func _check_actions(office: MainOffice) -> void:
 	await _wait(30)
 	_check(office._camera.get_active_preset() == "walk" and player.is_playing(), "C should leave the hub for HR Walk")
 	idle_time = lead._time
-	await _wait(ceili(player.current_animation_length * 60))
+	var finish_peak := await _sample_expression(lead, sip, ceili(player.current_animation_length * 60))
+	_check(maxf(coffee_peak.x, finish_peak.x) > 0.5 and face.get_blend_shape_value(sip) < 0.01, "Coffee should blink and release the sip")
 	_check(not player.is_playing() and lead._time > idle_time, "Natural completion should resume idle")
 	_check(mug.scale.x < 0.002 and right.rotation.is_zero_approx(), "Natural completion should leave a neutral rig")
 	_tap(KEY_Z)
-	await _wait(ceili(player.current_animation_length * 60) + 8)
+	var release_peak := await _sample_expression(lead, lead._smile, ceili(player.current_animation_length * 60) + 8)
+	_check(release_peak.y > 0.5, "The stretch should finish with a smile stronger than idle")
 	_check(not player.is_playing() and left.rotation.is_zero_approx() and right.rotation.is_zero_approx(), "Wake should finish with both elbows relaxed")
+	_check(face.get_blend_shape_value(yawn) < 0.01 and face.get_blend_shape_value(lead._blink) < 0.01, "Wake should end with eyes open and mouth relaxed")
 
 
 func _run() -> void:
@@ -113,6 +165,7 @@ func _run() -> void:
 	_check(lead.position.is_equal_approx(Vector3(1.35, 0, 1.35)), "Unexpected spawn")
 	_check(camera.is_position_in_frustum(lead.position) and camera.is_position_in_frustum(lead.position + Vector3.UP * 1.76), "Overview should frame the full HR lead")
 	_check(not hud._prompt.visible, "Prompt shown outside range")
+	await _check_idle_face(lead)
 	_tap(KEY_5)
 	_check(camera.get_active_preset() == "walk", "5 must enter HR Walk")
 	_tap(KEY_4)

@@ -155,9 +155,9 @@ Every live display surface MUST be its **own distinct mesh object/node** with cl
 6. `agent_antigravity.glb` — Pearl-white/silver rounded robot with cyan-violet visor & diamond-prism chest emblem.
 7. `agent_codex.glb` — Obsidian/gunmetal beveled robot with emerald terminal visor & interlocking-hexagon chest emblem.
 8. `agent_claude.glb` — Cream/terracotta ceramic robot with warm amber friendly eyes & sunburst chest emblem.
-9. `hr_lead.glb` — Playable human visitor in a casual open blue shirt, white tee, jeans and white sneakers. Uses the `hr_portrait.jpg`, `casual_full_body.jpg` and `casual_back.jpg` textures in `assets/concepts/`.
+9. `hr_lead.glb` — Playable human visitor in a casual open blue shirt, white tee, jeans and white sneakers. Clothing uses `casual_full_body.jpg` and `casual_back.jpg` in `assets/concepts/`. The head is one `Face` mesh with vertex color, not a portrait projection. Shape keys are `Blink`, `Smile`, `Yawn` and `Sip`.
 
-The HR lead is **not** a fourth telemetry agent. Unlike the seated robots it faces local **+Z** and stands 1.76 m tall. Spawn at `(1.35, 0, 1.35)` with yaw `-0.18`. The procedural walk uses `Torso`, `Head`, `Arm_L/R`, `Leg_L/R` and `Shin_L/R`; the `Wake` and `Coffee` clips also use `Elbow_L/R` and `Mug`. Keep the neutral first and last poses so both viewers can interrupt a clip and resume walking.
+The HR lead is **not** a fourth telemetry agent. Unlike the seated robots it faces local **+Z** and stands 1.76 m tall. Spawn at `(1.35, 0, 1.35)` with yaw `-0.18`. The procedural walk uses `Torso`, `Head`, `Arm_L/R`, `Leg_L/R` and `Shin_L/R`; the `Wake` and `Coffee` clips also use `Elbow_L/R` and `Mug`. While walking or idle, both viewers drive `Blink` and a light `Smile` on `Face`. `Wake` closes the eyes, yawns, then smiles. `Coffee` closes the eyes and purses the lips for the sip. Keep the neutral first and last poses, including every face weight at 0, so both viewers can interrupt a clip and resume walking.
 
 ### 3.5 Agent Rig / Animation Node Names
 Each `agent_*.glb` MUST expose these named nodes/meshes with logical pivot points for procedural animation in Godot (`agent_animator.gd`) and Three.js (`web_viewer/index.html`):

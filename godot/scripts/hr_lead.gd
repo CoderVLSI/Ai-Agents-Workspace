@@ -7,6 +7,10 @@ const STRIDE_LENGTH := 1.42 # meters per complete left/right cycle
 
 var _model: Node3D
 var _player: AnimationPlayer
+var _face: MeshInstance3D
+var _blink: int
+var _smile: int
+var _blink_at := randf_range(1.6, 3.8)
 var _torso: Node3D
 var _head: Node3D
 var _arm_l: Node3D
@@ -40,6 +44,12 @@ func bind_model(model: Node3D) -> void:
 	_torso_rest_y = _torso.position.y
 	_model = model
 	_player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_face = model.find_child("Face", true, false) as MeshInstance3D
+	if _face:
+		_blink = _face.find_blend_shape_by_name(&"Blink")
+		_smile = _face.find_blend_shape_by_name(&"Smile")
+		if _blink < 0 or _smile < 0:
+			_face = null
 
 
 func play_action(clip: StringName) -> void:
@@ -54,6 +64,11 @@ func play_action(clip: StringName) -> void:
 	_torso.position.y = _torso_rest_y
 	for pivot in [_torso, _head, _arm_l, _arm_r, _leg_l, _leg_r, _shin_l, _shin_r]:
 		pivot.rotation = Vector3.ZERO
+	# Don't resume a half-finished procedural blink after a long action.
+	_blink_at = _time + randf_range(1.6, 3.8)
+	if _face:
+		_face.set_blend_shape_value(_blink, 0.0)
+		_face.set_blend_shape_value(_smile, 0.0)
 	_player.play(clip)
 	_player.seek(0.0, true)
 
@@ -89,6 +104,22 @@ func walk(direction: Vector3, delta: float) -> void:
 	var speed := clampf(distance / (WALK_SPEED * delta), 0.0, 1.0)
 	_blend = lerpf(_blend, speed, 1.0 - exp(-16.0 * delta))
 	_animate()
+	if _face:
+		_animate_face(delta)
+
+
+func _animate_face(delta: float) -> void:
+	# Fast close, brief pause, slower reopening; vary the gap between blinks.
+	var t := _time - _blink_at
+	var blink := smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.09, 0.21, t))
+	_face.set_blend_shape_value(_blink, blink)
+	if t >= 0.21:
+		_blink_at = _time + randf_range(2.2, 5.2)
+
+	# Ease out of the clip's last expression, independently of foot cadence.
+	var target := 0.14 + 0.06 * sin(_time * 0.88) + 0.03 * sin(_time * 1.65) - 0.03 * _blend
+	var current := _face.get_blend_shape_value(_smile)
+	_face.set_blend_shape_value(_smile, lerpf(current, target, 1.0 - exp(-4.5 * delta)))
 
 
 func _animate() -> void:

@@ -130,7 +130,7 @@ godot/
   - `Screen_Wall_Hub` (at `(0.0, 1.85, -4.3)`)
 - **Avatar Animation Nodes:** `Head`, `Torso`, `Arm_L`, `Arm_R` (plus optional `Visor` emission pulsing).
 - **HR lead:** `hr_lead.glb` faces +Z with feet at the origin. Spawns at `(1.35, 0, 1.35)`, yaw `-0.18 rad`. Neutral pivots: `Torso`, `Head`, `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R`, `Shin_L`, `Shin_R`.
-- **HR actions:** `Wake` and `Coffee` are non-looping clips using `Elbow_L`, `Elbow_R` and the `Mug` prop. Keep both endpoints neutral with the mug scaled to `0.001` so stopping and completing a clip both restore the walking pose.
+- **HR actions:** `Wake` and `Coffee` are non-looping clips using `Elbow_L`, `Elbow_R` and the `Mug` prop. `Face` carries `Blink`, `Smile`, `Yawn` and `Sip`. Keep both endpoints neutral, with the mug scaled to `0.001` and every face weight at 0, so stopping and completing a clip both restore the walking pose.
 
 ---
 

@@ -62,12 +62,21 @@ export function createWalker(root, workstations) {
   }
 
   let rig, restY, phase = 0, weight = 0;
+  const faceParts = [];
+  let blinkTime = -1.6;
   const actions = new Map();
   let mixer, action;
   function attach(model, clips) {
     const pivots = ['Torso', 'Head', 'Arm_L', 'Arm_R', 'Leg_L', 'Leg_R', 'Shin_L', 'Shin_R'];
     rig = Object.fromEntries(pivots.map(name => [name, model.getObjectByName(name)]));
     restY = rig.Torso.position.y;
+    // GLTFLoader may split a multi-material face into several primitives.
+    model.getObjectByName('Face')?.traverse(part => {
+      const { Blink: blink, Smile: smile } = part.morphTargetDictionary || {};
+      if (blink == null || smile == null) return;
+      const values = part.morphTargetInfluences;
+      faceParts.push({ values, blink, smile, rest: values.slice() });
+    });
     mixer = new THREE.AnimationMixer(model);
     for (const clip of clips) {
       actions.set(clip.name, mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1));
@@ -85,10 +94,28 @@ export function createWalker(root, workstations) {
     const next = actions.get(name);
     if (!next) return;
     stopAction();
-    // Let the mixer capture neutral transforms, never a mid-stride pose.
+    // Capture neutral transforms and weights, never a mid-stride pose or blink.
     weight = 0;
     animate(0);
+    blinkTime = -1.6;
+    for (const { values, blink, smile, rest } of faceParts) {
+      values[blink] = rest[blink];
+      values[smile] = rest[smile];
+    }
     action = next.reset().play();
+  }
+
+  function animateFace(dt, t) {
+    // Close quickly, pause briefly and reopen more slowly at irregular intervals.
+    blinkTime += dt;
+    if (blinkTime > 0.22) blinkTime = -(2.2 + Math.random() * 3.4);
+    const closed = THREE.MathUtils.smoothstep(blinkTime, 0, 0.07)
+      * (1 - THREE.MathUtils.smoothstep(blinkTime, 0.095, 0.22));
+    const lift = 0.1 + 0.065 * Math.sin(t * 0.95 + 0.4 * Math.sin(t * 0.38)) + 0.03 * weight;
+    for (const { values, blink, smile, rest } of faceParts) {
+      values[blink] = THREE.MathUtils.lerp(rest[blink], 1, closed);
+      values[smile] = THREE.MathUtils.damp(values[smile], Math.min(1, rest[smile] + lift), 4, dt);
+    }
   }
 
   function animate(t) {
@@ -139,7 +166,10 @@ export function createWalker(root, workstations) {
     phase += distance * 2 * Math.PI / STRIDE;
     const speed = dt ? Math.min(1, distance / (dt * SPEED)) : 0;
     weight += (speed - weight) * (1 - Math.exp(-14 * dt));
-    if (rig) animate(t);
+    if (rig) {
+      animate(t);
+      animateFace(dt, t);
+    }
   }
 
   return { attach, update, nearbyAgent, playAction, stopAction };
