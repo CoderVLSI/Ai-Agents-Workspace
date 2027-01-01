@@ -1,0 +1,124 @@
+/* HR walk and workstation inspection */
+.hud-dock { max-width: calc(100vw - 24px); }
+.cam-btn[data-cam="walk"].active {
+  background: #e1f3ff;
+  color: #132433;
+}
+.cam-btn[data-cam="walk"].active .cam-key {
+  background: #132433;
+}
+.walk-hint { color: var(--text); }
+.walk-hint .cam-key { margin-right: 5px; }
+.inspect-prompt {
+  width: min(385px, calc(100vw - 32px));
+  max-width: none;
+  padding: 13px 16px;
+  text-align: left;
+  background: var(--panel-strong);
+  border-left: 3px solid var(--accent);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 8px 24px #0004;
+}
+.inspect-prompt:hover { border-color: var(--accent); }
+.inspect-prompt .cam-key {
+  padding: 3px 7px;
+  color: #0b1020;
+  background: var(--accent);
+  font-size: 12px;
+}
+.inspect-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 650;
+}
+.inspect-status {
+  margin-left: auto;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#prompt-task {
+  display: block;
+  margin-top: 7px;
+  font-size: 12px;
+  color: #cbd5e1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.inspector {
+  position: fixed;
+  top: 68px;
+  right: 16px;
+  bottom: 82px;
+  width: clamp(380px, 40vw, 580px);
+  z-index: 21;
+  background: var(--panel-strong);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: 16px;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 14px 40px #0005;
+  overflow: hidden;
+}
+.inspector:not([hidden]) { display: flex; flex-direction: column; }
+.inspector .drawer-head { gap: 10px; }
+.inspector h2 { font-size: 16px; text-transform: none; letter-spacing: -0.01em; }
+.inspector .pill-btn { flex: none; padding: 6px 9px; }
+.inspection-body { overflow: auto; padding: 16px; }
+.inspection-body h3 {
+  margin: 18px 0 7px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #b4c4d6;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.inspection-body h3:first-child { margin-top: 0; }
+#inspect-task {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.inspect-progress {
+  margin-top: 10px;
+  color: var(--accent);
+  font: 700 13px ui-monospace, monospace;
+}
+.inspect-progress progress { flex: 1; height: 10px; accent-color: var(--accent); }
+.inspection-body pre, #inspect-file {
+  font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+#inspect-file { color: var(--accent); overflow-wrap: anywhere; }
+.inspection-body pre {
+  margin: 7px 0 0;
+  padding: 10px 12px;
+  background: #080d15;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: auto;
+  tab-size: 2;
+}
+#inspect-terminal { max-height: 12em; color: #cdffe9; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 780px) {
+  .hud-dock { display: grid; grid-template-columns: repeat(3, 1fr); bottom: 10px; }
+  .cam-btn { padding: 7px; justify-content: center; gap: 4px; }
+  .load-status, .drawer { bottom: 108px; }
+  .agent-chip { display: none; }
+  .inspector { top: auto; bottom: 108px; left: 16px; width: auto; height: 45vh; }
+}
+@media (max-width: 410px) {
+  .hud-dock { gap: 2px; }
+  .cam-btn { font-size: 11px; }
+  .cam-key { padding: 1px 3px; }
+  .inspector .drawer-head { padding: 10px; gap: 6px; }
+  .inspector .pill-btn .cam-key { display: none; }
+}

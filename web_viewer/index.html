@@ -351,6 +351,7 @@
     }
   </style>
 
+  <link rel="stylesheet" href="/web_viewer/walk.css" />
   <script type="importmap">
     {
       "imports": {
@@ -390,7 +391,7 @@
       <span class="dot" id="dot-claude" style="background: var(--claude)"></span>
       <span>Claude</span>
     </button>
-    <button class="pill-btn" id="btn-drawer" title="Open Live Task Editor (E)">
+    <button class="pill-btn" id="btn-drawer" title="Open Live Task Editor">
       <span>Task Editor</span>
     </button>
   </div>
@@ -402,13 +403,46 @@
     <button class="cam-btn" data-cam="codex"><span class="cam-key">2</span>Codex</button>
     <button class="cam-btn" data-cam="claude"><span class="cam-key">3</span>Claude</button>
     <button class="cam-btn" data-cam="hub"><span class="cam-key">4</span>Wall Hub</button>
+    <button class="cam-btn" data-cam="walk" title="Walk with WASD or arrow keys"><span class="cam-key">5</span>HR Walk</button>
   </div>
 
   <!-- Loading / Diagnostics Pill -->
   <div class="load-status" id="load-status">Initializing WebGL studio...</div>
+  <div class="load-status walk-hint" id="walk-hint" hidden>
+    <span class="cam-key">WASD</span>Walk · Drag to orbit · Scroll to zoom
+  </div>
+  <button class="load-status inspect-prompt" id="inspect-prompt" hidden>
+    <span class="inspect-row">
+      <span class="cam-key">E</span>
+      <span id="prompt-title"></span>
+      <span class="inspect-status" id="prompt-status"></span>
+    </span>
+    <span id="prompt-task"></span>
+  </button>
+
+  <aside class="inspector" id="inspector" aria-labelledby="inspect-name" hidden>
+    <div class="drawer-head">
+      <h2 id="inspect-name"></h2>
+      <span class="inspect-status" id="inspect-status"></span>
+      <button class="pill-btn" data-cam="walk"><span class="cam-key">Esc</span>Back to walk</button>
+    </div>
+    <div class="inspection-body">
+      <h3>Current task</h3>
+      <p id="inspect-task"></p>
+      <div class="inspect-row inspect-progress">
+        <progress id="inspect-progress" max="100" aria-label="Task progress"></progress>
+        <span id="inspect-pct"></span>
+      </div>
+      <h3>Live terminal</h3>
+      <pre id="inspect-terminal" tabindex="0"></pre>
+      <h3>Active file</h3>
+      <code id="inspect-file"></code>
+      <pre id="inspect-code" tabindex="0"></pre>
+    </div>
+  </aside>
 
   <!-- Collapsible Live Task Editor Drawer -->
-  <aside class="drawer" id="drawer">
+  <aside class="drawer" id="drawer" inert>
     <div class="drawer-head">
       <h2>Live Task Editor</h2>
       <button class="drawer-close" id="btn-close-drawer" aria-label="Close">&times;</button>
@@ -466,6 +500,7 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { createWalker } from '/web_viewer/hr-walk.js';
 
     // -------------------------------------------------------------------------
     // 1. Art Bible Coordinates & Shared Contract (docs/art_bible.md)
@@ -1256,20 +1291,33 @@
     }
 
     // -------------------------------------------------------------------------
-    // 5. Load All 8 GLB Assets
+    // 5. Load the office, workstations, agents and playable HR lead
     // -------------------------------------------------------------------------
+    const player = new THREE.Group();
+    const walker = createWalker(player, WORKSTATIONS);
+    scene.add(player);
+    // Match the room's cutaway front when an orbit crosses a side or rear wall.
+    const walls = { left: [], right: [], back: [] };
+    function updateCutaway() {
+      const walk = currentCamera === 'walk';
+      const { x, y, z } = camera.position;
+      const side = y < 2.8 ? 5.5 : 4.6;
+      for (const mesh of walls.left) mesh.visible = !walk || x > -side;
+      for (const mesh of walls.right) mesh.visible = !walk || x < side;
+      for (const mesh of walls.back) mesh.visible = !walk || z > (y < 2.8 ? -4.15 : -3.65);
+    }
     const loader = new GLTFLoader();
     const loadStatusEl = document.getElementById('load-status');
     let loadedCount = 0;
-    let totalExpected = 8;
+    const totalExpected = 3 + 2 * Object.keys(WORKSTATIONS).length;
     let boundScreens = 0;
     const failedAssets = [];
 
     function updateLoadStatus() {
       if (loadedCount === totalExpected) {
-        loadStatusEl.textContent = `Studio ready · ${loadedCount}/8 GLBs · ${boundScreens}/7 live screens`;
+        loadStatusEl.textContent = `Studio ready · ${loadedCount}/${totalExpected} GLBs · ${boundScreens}/7 live screens`;
       } else if (loadedCount + failedAssets.length === totalExpected) {
-        loadStatusEl.textContent = `${loadedCount}/8 GLBs loaded (${failedAssets.length} pending) · ${boundScreens}/7 live screens`;
+        loadStatusEl.textContent = `${loadedCount}/${totalExpected} GLBs loaded (${failedAssets.length} failed) · ${boundScreens}/7 live screens`;
       } else {
         loadStatusEl.textContent = `Loading assets ${loadedCount}/${totalExpected}...`;
       }
@@ -1291,16 +1339,28 @@
     }
 
     async function loadStudio() {
-      // Env + Props
+      // Env + Props + HR lead
       const envJobs = [
         { url: '/assets/models/office_env.glb', onLoad: (gltf) => {
           enableShadows(gltf.scene);
+          gltf.scene.traverse(mesh => {
+            if (!mesh.isMesh || !/^(Wall|Screen|Glass|Ceiling|Track|Downlight)/.test(mesh.name)) return;
+            const side = mesh.name.includes('_Left') ? 'left' : mesh.name.includes('_Right') ? 'right' : 'back';
+            walls[side].push(mesh);
+          });
           scene.add(gltf.scene);
           if (bindScreenMesh(gltf.scene, 'Screen_Wall_Hub', 'hub', 'hub')) boundScreens++;
         }},
         { url: '/assets/models/office_props.glb', onLoad: (gltf) => {
           enableShadows(gltf.scene);
+          gltf.scene.traverse(obj => {
+            if (/^Prop_(Wall_Artwork|Acoustic_Panel)/.test(obj.name)) walls.back.push(obj);
+          });
           scene.add(gltf.scene);
+        }},
+        { url: '/assets/models/hr_lead.glb', onLoad: (gltf) => {
+          enableShadows(gltf.scene);
+          walker.attach(gltf.scene);
         }},
       ];
 
@@ -1354,7 +1414,8 @@
     // -------------------------------------------------------------------------
     let latestStatus = { studio_name: 'AI Agents Studio', agents: {} };
     let selectedEditAgent = 'antigravity';
-    let editorDirty = false;
+    const drafts = new Map();
+    const editFields = ['edit-status', 'edit-task', 'edit-file', 'edit-progress', 'edit-log'];
     const syncLabel = document.getElementById('sync-label');
 
     function updateHudChips() {
@@ -1366,19 +1427,19 @@
         dot.style.background = statusColor(a.status, cfg.accent);
         dot.classList.toggle('pulse', a.status === 'working' || a.status === 'thinking');
       }
+      refreshWalkHud();
     }
 
-    function populateEditor(force = false) {
+    function populateEditor(restoreDraft = false) {
       const a = (latestStatus.agents || {})[selectedEditAgent];
-      if (!a) return;
-      if (force || !editorDirty) {
-        document.getElementById('edit-status').value = a.status || 'idle';
-        document.getElementById('edit-task').value = a.current_task || '';
-        document.getElementById('edit-file').value = a.active_file || '';
-        const p = Math.round(Number(a.progress_pct || 0));
-        document.getElementById('edit-progress').value = String(p);
-        document.getElementById('edit-progress-val').textContent = `${p}%`;
+      const draft = drafts.get(selectedEditAgent);
+      if (!draft || restoreDraft) {
+        const values = draft || [a?.status || 'idle', a?.current_task || '', a?.active_file || '',
+          Math.round(Number(a?.progress_pct || 0)), ''];
+        editFields.forEach((id, i) => { document.getElementById(id).value = values[i]; });
+        document.getElementById('edit-progress-val').textContent = `${values[3]}%`;
       }
+      if (!a) return;
       const metaEl = document.getElementById('drawer-meta');
       metaEl.style.whiteSpace = 'pre-line';
       metaEl.textContent =
@@ -1400,36 +1461,119 @@
       }
     }
 
-    // Camera preset transitions
+    // The inspection panel mirrors the same snapshot as the seven 3D screens.
+    const prompt = document.getElementById('inspect-prompt');
+    const hint = document.getElementById('walk-hint');
+    const inspector = document.getElementById('inspector');
+    const drawer = document.getElementById('drawer');
+    let nearby = null, inspecting = null, currentCamera = 'overview';
+
+    function frameView() {
+      // Shift the optical centre into the clear area without changing the preset.
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.aspect = w / h;
+      if (inspector.hidden) camera.clearViewOffset();
+      else if (w <= 780) camera.setViewOffset(w, h, 0, (inspector.offsetHeight + 40) / 2, w, h);
+      else camera.setViewOffset(w, h, (inspector.offsetWidth + 16) / 2, 0, w, h);
+    }
+
+    function refreshWalkHud() {
+      const editing = drawer.classList.contains('open');
+      const showInspection = inspecting !== null && !editing;
+      if (inspector.hidden === showInspection) {
+        inspector.hidden = !showInspection;
+        frameView();
+        if (showInspection) inspector.querySelector('.inspection-body').scrollTop = 0;
+      }
+      prompt.hidden = editing || inspecting !== null || !nearby;
+      hint.hidden = editing || !prompt.hidden || currentCamera !== 'walk';
+      loadStatusEl.hidden = !prompt.hidden || !hint.hidden || showInspection;
+      if (!showInspection && prompt.hidden) return;
+
+      const id = inspecting || nearby;
+      const a = latestStatus.agents?.[id];
+      const name = a?.display_name || id[0].toUpperCase() + id.slice(1);
+      const task = a ? a.current_task || 'No current task' : 'Waiting for telemetry…';
+      const accent = id === 'claude' ? WORKSTATIONS[id].secondary : WORKSTATIONS[id].accent;
+      const panel = showInspection ? inspector : prompt;
+      panel.style.setProperty('--accent', accent);
+      const status = panel.querySelector('.inspect-status');
+      status.textContent = a?.status || 'Unknown';
+      status.style.color = statusColor(a?.status, accent);
+      if (!showInspection) {
+        document.getElementById('prompt-title').textContent = `Inspect ${name}`;
+        document.getElementById('prompt-task').textContent = task;
+        return;
+      }
+
+      const pct = THREE.MathUtils.clamp(Number(a?.progress_pct) || 0, 0, 100);
+      document.getElementById('inspect-name').textContent = name;
+      document.getElementById('inspect-task').textContent = task;
+      document.getElementById('inspect-progress').value = pct;
+      document.getElementById('inspect-pct').textContent = `${pct}%`;
+      document.getElementById('inspect-file').textContent = a?.active_file || 'No active file';
+      const code = document.getElementById('inspect-code');
+      const snippet = a?.code_snippet || 'No code available';
+      if (code.textContent !== snippet) code.textContent = snippet;
+      const terminal = document.getElementById('inspect-terminal');
+      const lines = a?.terminal_lines?.join('\n') || 'No terminal output';
+      if (terminal.textContent !== lines) {
+        const atEnd = terminal.scrollHeight - terminal.scrollTop <= terminal.clientHeight + 2;
+        terminal.textContent = lines;
+        if (atEnd) terminal.scrollTop = terminal.scrollHeight;
+      }
+    }
+
+    // Camera preset transitions. Keep orbit and zoom separate from player yaw.
+    const pressed = new Set();
+    const walkTarget = new THREE.Vector3();
+    const walkOffset = new THREE.Vector3(0, 1.4, 2.77);
     let camAnim = null;
-    function focusCamera(presetKey) {
+    function focusCamera(presetKey, inspect = false) {
+      const walk = presetKey === 'walk';
+      if (walk && !inspecting) {
+        walkOffset.setFromSphericalCoords(3.1, 1.1, controls.getAzimuthalAngle());
+      }
+      pressed.clear();
+      currentCamera = presetKey;
+      inspecting = inspect ? presetKey : null;
+      player.visible = walk || presetKey === 'overview';
+      controls.enablePan = !walk;
+      controls.minDistance = 0.9;
+      controls.maxDistance = 20;
       const preset = CAMERA_PRESETS[presetKey];
-      if (!preset) return;
       camAnim = {
         startPos: camera.position.clone(),
-        endPos: preset.pos.clone(),
+        endPos: walk ? new THREE.Vector3() : preset.pos,
         startTarget: controls.target.clone(),
-        endTarget: preset.target.clone(),
+        endTarget: walk ? walkTarget : preset.target,
         t: 0,
       };
       document.querySelectorAll('.cam-btn').forEach((b) => {
         b.classList.toggle('active', b.dataset.cam === presetKey);
       });
+      refreshWalkHud();
     }
 
+    prompt.addEventListener('click', () => focusCamera(nearby, true));
     document.querySelectorAll('[data-cam]').forEach((btn) => {
-      btn.addEventListener('click', () => focusCamera(btn.dataset.cam));
+      btn.addEventListener('click', () => {
+        if (btn.dataset.cam === 'walk') toggleDrawer(false);
+        focusCamera(btn.dataset.cam);
+      });
     });
     controls.addEventListener('start', () => { camAnim = null; });
 
     // Drawer controls
-    const drawer = document.getElementById('drawer');
     const btnDrawer = document.getElementById('btn-drawer');
     const toggleDrawer = (force) => {
       const open = force !== undefined ? force : !drawer.classList.contains('open');
+      pressed.clear();
+      drawer.inert = !open;
       drawer.classList.toggle('open', open);
       btnDrawer.classList.toggle('active', open);
-      if (open) populateEditor(true);
+      if (open) populateEditor();
+      refreshWalkHud();
     };
     btnDrawer.addEventListener('click', () => toggleDrawer());
     document.getElementById('btn-close-drawer').addEventListener('click', () => toggleDrawer(false));
@@ -1437,7 +1581,6 @@
     document.querySelectorAll('.agent-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         selectedEditAgent = tab.dataset.edit;
-        editorDirty = false;
         document.querySelectorAll('.agent-tab').forEach((t) => {
           const active = t.dataset.edit === selectedEditAgent;
           t.classList.toggle('active', active);
@@ -1447,9 +1590,9 @@
       });
     });
 
-    ['edit-status', 'edit-task', 'edit-file', 'edit-progress'].forEach((id) => {
+    editFields.forEach((id) => {
       document.getElementById(id).addEventListener('input', () => {
-        editorDirty = true;
+        drafts.set(selectedEditAgent, editFields.map(field => document.getElementById(field).value));
         if (id === 'edit-progress') {
           document.getElementById('edit-progress-val').textContent = `${document.getElementById(id).value}%`;
         }
@@ -1458,6 +1601,7 @@
 
     document.getElementById('btn-push').addEventListener('click', async () => {
       const msgEl = document.getElementById('save-msg');
+      const sentDraft = drafts.get(selectedEditAgent);
       const payload = {
         agent: selectedEditAgent,
         status: document.getElementById('edit-status').value,
@@ -1479,12 +1623,11 @@
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
         latestStatus = json.status;
-        editorDirty = false;
-        document.getElementById('edit-log').value = '';
+        if (drafts.get(payload.agent) === sentDraft) drafts.delete(payload.agent);
         updateHudChips();
-        populateEditor(true);
+        populateEditor();
         msgEl.style.color = '#34E5A4';
-        msgEl.textContent = `Updated ${selectedEditAgent} live!`;
+        msgEl.textContent = `Updated ${payload.agent} live!`;
       } catch (err) {
         msgEl.style.color = '#F87171';
         msgEl.textContent = `Error: ${err.message}`;
@@ -1492,19 +1635,35 @@
     });
 
     // Keyboard shortcuts
+    const movementKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
+    const shortcuts = { 0: 'overview', r: 'overview', 1: 'antigravity', 2: 'codex', 3: 'claude', 4: 'hub', 5: 'walk' };
     window.addEventListener('keydown', (e) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-      if (e.key === '0' || e.key.toLowerCase() === 'r') focusCamera('overview');
-      else if (e.key === '1') focusCamera('antigravity');
-      else if (e.key === '2') focusCamera('codex');
-      else if (e.key === '3') focusCamera('claude');
-      else if (e.key === '4') focusCamera('hub');
-      else if (e.key.toLowerCase() === 'e') toggleDrawer();
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.defaultPrevented) return;
+      if (e.target.isContentEditable || e.target.matches?.('input, textarea, select')) return;
+      const key = e.key.toLowerCase();
+      if (drawer.classList.contains('open')) {
+        if (!e.repeat && (key === 'e' || key === 'escape')) toggleDrawer(false);
+        return;
+      }
+      if (movementKeys.has(key)) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (currentCamera !== 'walk') focusCamera('walk');
+        pressed.add(key);
+      } else if (!e.repeat) {
+        if (shortcuts[key]) focusCamera(shortcuts[key]);
+        else if (inspecting && (key === 'escape' || key === 'e')) focusCamera('walk');
+        else if (key === 'e' && nearby) focusCamera(nearby, true);
+        else if (key === 'e' && currentCamera !== 'walk') toggleDrawer();
+      }
     });
+    window.addEventListener('keyup', e => pressed.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => pressed.clear());
+    document.addEventListener('visibilitychange', () => pressed.clear());
+    drawer.addEventListener('focusin', () => pressed.clear());
 
     window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
+      frameView();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
@@ -1514,10 +1673,33 @@
     let lastCanvasRedraw = 0;
     const clock = new THREE.Clock();
 
+    function updateWalk(dt, t) {
+      const right = Number(pressed.has('d') || pressed.has('arrowright')) - Number(pressed.has('a') || pressed.has('arrowleft'));
+      const forward = Number(pressed.has('w') || pressed.has('arrowup')) - Number(pressed.has('s') || pressed.has('arrowdown'));
+      walker.update(dt, t, right, forward, controls.getAzimuthalAngle());
+      const agent = walker.nearbyAgent();
+      if (agent !== nearby) {
+        nearby = agent;
+        refreshWalkHud();
+      }
+      if (currentCamera !== 'walk') return;
+      walkTarget.set(player.position.x, 0.86, player.position.z);
+      if (camAnim) {
+        camAnim.endPos.addVectors(walkTarget, walkOffset);
+      } else {
+        // Translate both ends of the orbit together; never inherit gait bob.
+        controls.minDistance = 2.2;
+        controls.maxDistance = 6.5;
+        camera.position.sub(controls.target).add(walkTarget);
+        controls.target.copy(walkTarget);
+      }
+    }
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(0.05, clock.getDelta());
       const t = clock.elapsedTime;
+      updateWalk(dt, t);
 
       // Smooth camera interpolation
       if (camAnim) {
@@ -1528,6 +1710,10 @@
         if (camAnim.t >= 1) camAnim = null;
       }
       controls.update();
+      updateCutaway();
+      if (currentCamera === 'walk' && !camAnim) {
+        walkOffset.subVectors(camera.position, controls.target);
+      }
 
       // Animate agent rigs based on live status
       for (const [id, rig] of Object.entries(agentRigs)) {
