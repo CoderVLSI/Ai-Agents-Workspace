@@ -1,4 +1,4 @@
-"""Build the HR lead from the portrait and two casual outfit references.
+"""Build the HR lead from the casual outfit references and a sculpted face.
 
 blender -b --factory-startup --python blender/scripts/build_hr_lead.py
 The mesh faces Blender -Y (glTF +Z). Each moving part has a neutral pivot
@@ -15,6 +15,7 @@ from mathutils import Euler, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_agents as geo
+import hr_face
 
 ROOT = Path(geo.REPO_ROOT)
 # Model in the front reference's 576 x 1024 layout: x relative to the
@@ -88,8 +89,7 @@ def loft(name, parent, rows, materials, project=None, sculpt=None, sides=32, ste
                     face.material_index = int(rear)
                     for loop in face.loops:
                         x_tex, y_tex = coords[loop.vert][rear]
-                        loop[uv].uv = (x_tex / (1024 if materials[0] == portrait and not rear else 576),
-                                       1 - y_tex / 1024)
+                        loop[uv].uv = (x_tex / 576, 1 - y_tex / 1024)
         else:
             top = ring
         last = ring
@@ -98,7 +98,7 @@ def loft(name, parent, rows, materials, project=None, sculpt=None, sides=32, ste
         if project:
             for loop in face.loops:
                 x_tex, y_tex = coords[loop.vert][0]
-                loop[uv].uv = (x_tex / (1024 if materials[0] == portrait else 576), 1-y_tex / 1024)
+                loop[uv].uv = (x_tex / 576, 1-y_tex / 1024)
     obj = geo.finish_mesh(name, bm, materials[0], collection, parent=parent)
     for mat in materials[1:]:
         obj.data.materials.append(mat)
@@ -115,56 +115,21 @@ def line(name, parent, material, start, end, radius):
                             radius*UNIT, material, collection, parent, segs=10)
 
 
-def face_shape(x, y, depth, u, v):
-    if v <= 0:
-        return x, y, depth
-
-    def bump(cx, cy, width, height):
-        return math.exp(-(((abs(x)-cx)/width)**2 + ((y-cy)/height)**2))
-
-    # Relief is in reference pixels, about 1.87 mm per unit. Keep the eye
-    # sockets behind the brows, and form the bridge, tip and alae separately.
-    depth += (3.3*bump(20, 96, 15, 5) - 4.5*bump(19, 106, 13, 7)
-              + 2.3*bump(19, 107, 7, 3) + 4.2*bump(25, 118, 13, 11)
-              + 8*bump(0, 119, 5, 16) + 9*bump(0, 128, 7, 5)
-              + 4*bump(8, 129, 4, 4) + 2.6*bump(0, 142, 15, 2.6)
-              + 3*bump(0, 148, 12, 3) + 1.9*bump(0, 161, 14, 6)) * v
-    return x, y, depth
-
-
 def build_head(torso):
     head = joint("Head", torso, 0, 163, 5)
-    # Skull narrows towards the chin in both dimensions. The extra two
-    # columns trace the outline of the high-resolution portrait for UVs.
-    rows = [
-        (37, -3, 1, 2, 0, 500, 2), (39, -4, 19, 25, -18, 507, 52),
-        (44, -5, 31, 44, -33, 508, 105), (53, -5, 40, 58, -43, 507, 159),
-        (65, -4, 46, 63, -50, 498, 194), (76, -2, 48, 60, -54, 503, 222),
-        (87, -1, 46, 59, -55, 510, 225), (99, 0, 43, 60, -54, 511, 214),
-        (110, 0, 41, 58, -51, 513, 201), (120, 0, 40, 59, -45, 516, 194),
-        (130, 0, 38, 60, -34, 517, 184), (140, 0, 35, 61, -19, 518, 167),
-        (150, 0, 30, 60, 0, 520, 144), (158, 0, 23, 59, 20, 521, 111),
-        (165, 0, 16, 57, 34, 521, 74), (169, 0, 10, 54, 41, 520, 46),
-        (171, 0, 1, 49, 47, 520, 2),
-    ]
-
-    def face_uv(row, u, v):
-        y, _, radius, _, _, center, span = row
-        return ((center + u*span, 48 + (y-37)*4.89),
-                (289 - u*min(0.78*radius, 38 if y < 127 else 28), min(y+7, 152)))
-
-    loft("Face", head, rows, [portrait, rear_view], face_uv, face_shape, sides=112, steps=5)
+    face = hr_face.build(head, lambda x, y, z: point(x, y, z)-origins[head])
+    inner = geo.make_mat("Concha", "#995744", roughness=0.66)
     for sign in (-1, 1):
-        def ear_uv(row, u, v):
-            return ((514 + sign*220 + 19*u, 400 + (row[0]-104)*3.55 - 11*sign),
-                    (288 - sign*43 - u*3, row[0]))
-
         loft("Ear", head, [(104, 46*sign, 1, 8, 4), (106, 46*sign, 6, 13, 1),
                            (112, 45*sign, 8, 15, -2), (124, 43*sign, 7, 16, 1),
                            (131, 42*sign, 5, 13, 4), (134, 42*sign, 1, 10, 7)],
-             [portrait, rear_view], ear_uv, sides=20)
+             [skin], sides=20)
+        oval("Inner ear", head, inner, (46*sign, 116, 12.7), (5.1, 2.5, 9.9), 0.16*sign)
+        oval("Tragus", head, skin, (42*sign, 121, 14), (2.6, 2.4, 4.9))
+        oval("Ear ridge", head, skin, (47*sign, 115, 14.6), (1.55, 1.3, 5.8), 0.34*sign)
         geo.add_torus("Gold hoop", 3.2*UNIT, 0.65*UNIT, gold, collection, head,
                       point(42*sign, 134, 11)-origins[head], (1.57, 0, sign*0.9), 14, 6)
+    return face
 
 
 def build_shirt(torso):
@@ -299,7 +264,7 @@ def build_mug():
     return mug
 
 
-def animate(mug):
+def animate(mug, face):
     """Export matching NLA track names as two reusable glTF clips."""
     scene = bpy.context.scene
     scene.render.fps = 24
@@ -352,7 +317,22 @@ def animate(mug):
                 torso.rotation_quaternion = Euler((nod*0.16, 0, 0)).to_quaternion()
                 for obj in actors:
                     obj.keyframe_insert("rotation_quaternion", frame=frame)
-        for obj in actors:
+        # Blink, smile, yawn, sip. Anticipate the reach, then relax the jaw
+        # as the arms lower. Keep all targets neutral at every clip boundary.
+        expressions = {
+            "Wake": [(1, 0, 0, 0, 0), (13, 1, 0, 0.1, 0), (25, 1, 0, 0.45, 0),
+                     (43, 1, 0, 1, 0), (56, 1, 0, 0.74, 0), (69, 0.25, 0.3, 0, 0),
+                     (79, 0, 0.86, 0, 0), (100, 0, 0, 0, 0)],
+            "Coffee": [(1, 0, 0, 0, 0), (22, 0.24, 0, 0, 0), (38, 0, 0, 0, 0.28),
+                       (47, 0.42, 0, 0, 1), (54, 1, 0, 0, 1), (63, 1, 0, 0, 1),
+                       (73, 0, 0, 0, 0), (84, 0, 0.8, 0, 0), (100, 0, 0, 0, 0)],
+        }
+        shapes = face.data.shape_keys
+        for frame, *weights in expressions[clip]:
+            for key, value in zip(shapes.key_blocks[1:], weights):
+                key.value = value
+                key.keyframe_insert("value", frame=frame)
+        for obj in actors + [shapes]:
             data = obj.animation_data
             action = data.action
             data.action = None
@@ -368,7 +348,6 @@ if __name__ == "__main__":
     collection = geo.make_collection("HR Lead")
     root = geo.make_empty("HR_Lead", collection)
     origins = {root: Vector()}
-    portrait = texture("hr_portrait")
     rear_view = texture("casual_back")
     outfit = [texture("casual_full_body"), rear_view]
     skin = geo.make_mat("Skin", "#B97C5C", roughness=0.64)
@@ -379,12 +358,16 @@ if __name__ == "__main__":
     gold = geo.make_mat("Gold", "#E4B66D", metallic=0.72)
     torso = joint("Torso", root, 0, 492, 0)
     build_shirt(torso)
-    build_head(torso)
+    face = build_head(torso)
     for sign, side in [(1, "L"), (-1, "R")]:
         build_arm(torso, sign, side)
         build_leg(root, sign, side)
-    animate(build_mug())
+    animate(build_mug(), face)
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / "blender/blend/hr_lead.blend"), compress=True)
+    # Blender 5.2 otherwise samples constant zeros for initially muted shape
+    # tracks, even though it exports muted object transforms correctly.
+    for track in face.data.shape_keys.animation_data.nla_tracks:
+        track.mute = False
     bpy.ops.export_scene.gltf(filepath=str(ROOT / "assets/models/hr_lead.glb"),
                               export_format="GLB", export_yup=True,
                               export_animation_mode="NLA_TRACKS")
