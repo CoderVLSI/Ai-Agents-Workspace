@@ -4,10 +4,11 @@ class_name HUDController
 ## Sleek studio HUD overlay:
 ##   - Top-left brand badge + live telemetry source indicator
 ##   - Top-right Inspector toggle + Screen Mode toggle (Live SubViewport / PNG Fallback)
-##   - Bottom-center quick-focus pill dock [0..4] with animated status dots
+##   - Bottom-center quick-focus pill dock [0..5] with animated status dots
 ##   - Right-side collapsible Task Inspector Drawer (status switch + live task update POST)
 
 signal focus_requested(preset_id: String)
+signal inspector_opened
 signal agent_patch_requested(agent_id: String, patch: Dictionary)
 signal screen_fallback_toggled(use_fallback: bool)
 
@@ -17,6 +18,7 @@ const PRESETS := [
 	{"id": "codex", "key": "2", "label": "Codex", "accent": "#34E5A4"},
 	{"id": "claude", "key": "3", "label": "Claude", "accent": "#C97A57"},
 	{"id": "hub", "key": "4", "label": "Wall Hub", "accent": "#7C5CFF"},
+	{"id": "walk", "key": "5", "label": "HR Walk", "accent": "#FFCA76"},
 ]
 
 var _agents: Dictionary = {}
@@ -31,6 +33,12 @@ var _source_dot: ColorRect
 var _source_label: Label
 var _preset_buttons: Dictionary = {}
 var _status_dots: Dictionary = {}
+var _hint: Label
+var _nearby_agent := ""
+var _prompt: PanelContainer
+var _prompt_title: Label
+var _prompt_status: Label
+var _prompt_task: Label
 var _inspector_panel: PanelContainer
 var _inspector_toggle_btn: Button
 var _insp_title: Label
@@ -54,13 +62,13 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused is LineEdit or focused is TextEdit:
+		return
 	if event.is_action_pressed("toggle_hud"):
 		if _hud_root:
 			_hud_root.visible = not _hud_root.visible
 	elif event is InputEventKey and event.pressed and not event.echo:
-		var focused := get_viewport().gui_get_focus_owner()
-		if focused is LineEdit or focused is TextEdit:
-			return
 		if event.keycode == KEY_I:
 			_toggle_inspector()
 
@@ -82,8 +90,14 @@ func _process(delta: float) -> void:
 			dot.modulate.a = 0.45
 
 
-func set_active_preset(preset_id: String) -> void:
+func set_active_preset(preset_id: String, visiting := false) -> void:
 	_active_preset = preset_id
+	if visiting:
+		_hint.text = "E / Esc: Return to HR Walk  ·  I: Inspector  ·  H: HUD"
+	elif preset_id == "walk":
+		_hint.text = "WASD / Arrows: Walk  ·  E: Inspect  ·  Z: Wake up  ·  C: Coffee  ·  Drag: Orbit  ·  Scroll: Zoom  ·  0: Overview"
+	else:
+		_hint.text = "WASD: Walk  ·  Z: Wake up  ·  C: Coffee  ·  Drag: Orbit  ·  Shift+drag: Pan  ·  Scroll: Zoom  ·  I: Inspector  ·  H: HUD"
 	for item in PRESETS:
 		var pid: String = item["id"]
 		if not _preset_buttons.has(pid):
@@ -144,6 +158,27 @@ func update_agents(agents: Dictionary) -> void:
 		var accent := Color.html(hex) if Color.html_is_valid(hex) else Color("#00D4FF")
 		dot.color = accent if st == "working" else (Color("#FFB969") if st == "thinking" else Color("#64748B"))
 	_refresh_inspector()
+	_refresh_prompt()
+
+
+func set_nearby_agent(id: String) -> void:
+	if _nearby_agent == id:
+		return
+	_nearby_agent = id
+	_refresh_prompt()
+
+
+func _refresh_prompt() -> void:
+	_prompt.visible = _agents.has(_nearby_agent)
+	if not _prompt.visible:
+		return
+	var data: Dictionary = _agents[_nearby_agent]
+	var accent := Color.from_string(str(data.get("accent_hex", "")), Color.WHITE)
+	_prompt_title.text = "[E]  Inspect " + str(data.get("display_name", _nearby_agent.capitalize()))
+	_prompt_title.add_theme_color_override("font_color", accent.lightened(0.35))
+	_prompt_status.text = str(data.get("status", "idle")).to_upper()
+	_prompt_status.add_theme_color_override("font_color", _status_dots[_nearby_agent].color.lightened(0.25))
+	_prompt_task.text = str(data.get("current_task", ""))
 
 
 func _build_ui() -> void:
@@ -281,13 +316,54 @@ func _build_ui() -> void:
 	hint_wrap.add_theme_stylebox_override("panel", hint_sb)
 	_hud_root.add_child(hint_wrap)
 
-	var hint := Label.new()
-	hint.text = "Drag: Orbit  ·  Shift/Right: Pan  ·  Scroll: Zoom  ·  0–4  ·  I  ·  H"
-	hint.add_theme_font_size_override("font_size", 10)
-	hint.add_theme_color_override("font_color", Color(0.88, 0.91, 0.96, 0.88))
-	hint_wrap.add_child(hint)
+	_hint = Label.new()
+	_hint.add_theme_font_size_override("font_size", 11)
+	_hint.add_theme_color_override("font_color", Color(0.88, 0.91, 0.96, 0.88))
+	hint_wrap.add_child(_hint)
 
+	_build_walk_prompt()
 	_build_inspector_drawer()
+
+
+func _build_walk_prompt() -> void:
+	# Stay clear of the full-height player at center and the dock below.
+	_prompt = PanelContainer.new()
+	_prompt.name = "WalkPrompt"
+	_prompt.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_prompt.offset_left = 18
+	_prompt.offset_right = 406
+	_prompt.offset_bottom = -98
+	_prompt.visible = false
+	var style := _glass_panel_style(Color(0.055, 0.075, 0.11, 0.93), 14)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	_prompt.add_theme_stylebox_override("panel", style)
+	_hud_root.add_child(_prompt)
+
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 6)
+	_prompt.add_child(stack)
+	var header := HBoxContainer.new()
+	stack.add_child(header)
+	_prompt_title = Label.new()
+	_prompt_title.add_theme_font_size_override("font_size", 17)
+	_prompt_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_prompt_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	header.add_child(_prompt_title)
+	_prompt_status = Label.new()
+	_prompt_status.add_theme_font_size_override("font_size", 11)
+	header.add_child(_prompt_status)
+
+	_prompt_task = Label.new()
+	_prompt_task.add_theme_font_size_override("font_size", 14)
+	_prompt_task.add_theme_color_override("font_color", Color("#DFE6F1"))
+	_prompt_task.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prompt_task.max_lines_visible = 2
+	_prompt_task.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	stack.add_child(_prompt_task)
 
 
 func _build_inspector_drawer() -> void:
@@ -430,11 +506,18 @@ func _build_inspector_drawer() -> void:
 
 
 func _toggle_inspector() -> void:
-	_inspector_open = not _inspector_open
-	if _inspector_panel:
-		_inspector_panel.visible = _inspector_open
-		if _inspector_open:
-			_refresh_inspector()
+	if not _inspector_open and not _nearby_agent.is_empty():
+		_selected_agent = _nearby_agent
+	set_inspector_open(not _inspector_open)
+
+
+func set_inspector_open(open: bool) -> void:
+	_inspector_open = open
+	_inspector_panel.visible = open
+	if open:
+		inspector_opened.emit()
+		_hud_root.show()
+		_refresh_inspector()
 
 
 func _refresh_inspector() -> void:

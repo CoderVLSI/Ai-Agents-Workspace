@@ -59,6 +59,27 @@ focus_hub={
 , Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":4194442,"physical_keycode":4194442,"key_label":0,"unicode":52,"echo":false,"script":null)
 ]
 }
+focus_walk={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":53,"physical_keycode":53,"unicode":53)
+, Object(InputEventKey,"keycode":4194443,"physical_keycode":4194443,"unicode":53)
+]
+}
+inspect_nearby={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":69,"physical_keycode":69,"unicode":101)
+]
+}
+hr_wake={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":90,"physical_keycode":90,"unicode":122)
+]
+}
+hr_coffee={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"keycode":67,"physical_keycode":67,"unicode":99)
+]
+}
 toggle_hud={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":72,"physical_keycode":72,"key_label":0,"unicode":104,"echo":false,"script":null)

@@ -4,6 +4,8 @@ Interactive 3D studio built for **Godot 4.2+ (tested on Godot 4.8-stable)** usin
 
 You can watch **Antigravity (Google)**, **Codex (OpenAI)**, and **Claude (Anthropic)** work live at their dual-monitor PCs, with animated avatars, glowing studio lighting, and a real-time **Central Status Wall Hub**.
 
+To visit a desk as the HR lead, press `5` or start walking with `WASD`. From the initial view, walk diagonally forward-left (`W` + `A`) toward Codex. When the agent's status and current task appear, press `E` to see their monitors, terminal and code in the Inspector. Press `E`, `Esc` or `5` to return to the same spot.
+
 ---
 
 ## Quick Start
@@ -28,27 +30,29 @@ If the server is **not** running, Godot seamlessly falls back to reading `../bri
 
 ### 3. Run the Godot 4 Project
 
+Run the commands from the repository root. Substitute `godot4` if that's the name of your Godot executable. On a fresh checkout, import the assets and script classes first:
+```bash
+godot --headless --path godot --import
+```
+
 **Desktop (GPU / Forward+):**
 ```bash
-/home/antigravity/.local/bin/godot4 --path godot
+godot --path godot
 ```
 
 **Compatibility Mode / Software OpenGL 3 (no GPU VM):**
 ```bash
-xvfb-run -a /home/antigravity/.local/bin/godot4 --path godot --rendering-driver opengl3
+xvfb-run -a godot --path godot --rendering-driver opengl3
 ```
 (`main_office.gd` automatically disables Forward+-only SSAO when running under `gl_compatibility`.)
 
-**Headless Import & Verification:**
+**Headless verification after import:**
 ```bash
-# Import GLBs/PNGs and check project health
-/home/antigravity/.local/bin/godot4 --headless --path godot --editor --quit
+# Expect 9/9 GLBs, 7/7 screens and 3/3 seated avatars
+godot --headless --path godot --quit-after 3
 
-# Run main scene headless (verifies GLB loading, screen binding, rig binding)
-/home/antigravity/.local/bin/godot4 --headless --path godot --quit-after 3
-
-# Syntax-check individual scripts
-/home/antigravity/.local/bin/godot4 --headless --path godot --script res://scripts/main_office.gd --check-only
+# Exercise walking, Wake/Coffee playback, interruptions and desk visits offline
+godot --headless --path godot --fixed-fps 60 --script res://tests/hr_walk.gd
 ```
 
 ---
@@ -62,13 +66,23 @@ xvfb-run -a /home/antigravity/.local/bin/godot4 --path godot --rendering-driver 
 | `2` | Codex (OpenAI) workstation close-up |
 | `3` | Claude (Anthropic) workstation close-up |
 | `4` | Central Status Wall Hub close-up |
+| `5` / HR Walk dock button | Follow the HR lead |
+| `WASD` | Enter HR Walk from any view and move relative to the camera |
+| Arrow keys | Walk while following; otherwise pan the camera |
+| `Z` | Wake up with a stretch |
+| `C` | Take a sip of coffee |
+| `E` | Inspect the nearest seated agent within 1.6 m, or return from a visit |
+| `Esc` | Return from a visit |
 | Left-drag / Right-drag | Orbit camera |
-| Middle-drag / Shift+drag | Pan camera |
+| Middle-drag / Shift+drag | Pan camera outside HR Walk |
 | Mouse Wheel | Zoom in / out |
-| `WASD` / Arrow Keys | Pan pivot inside studio bounds |
 | `I` | Toggle Task Inspector Drawer (status switch & live task editor) |
 | `H` | Toggle HUD overlay visibility |
 | Top-right `Live UI` button | Toggle live `SubViewport` UI vs static `assets/screens/*.png` fallback |
+
+`Z` and `C` switch to HR Walk and play once. You can orbit and zoom during the animation. Walking, changing views, opening the Inspector or starting another action interrupts it.
+
+Movement and shortcuts pause while editing a task. Press Enter to submit a nonempty task and release text focus.
 
 ---
 
@@ -86,9 +100,12 @@ godot/
 │   ├── main_office.tscn         # Master studio scene, lighting, WorldEnvironment, camera, HUD
 │   ├── monitor_screen.tscn      # Reusable SubViewport IDE/terminal UI for main & side PCs
 │   └── wall_hub_screen.tscn     # 1280×512 SubViewport command dashboard for Screen_Wall_Hub
+├── tests/hr_walk.gd             # Headless gameplay regression test
 └── scripts/
     ├── main_office.gd           # GLB loader, art_bible.md placement, screen & rig wiring
-    ├── office_camera.gd         # Smooth orbit/pan/zoom camera + [0]-[4] presets
+    ├── hr_lead.gd               # CharacterBody3D movement, procedural gait and action clips
+    ├── office_floor.gd          # Room and furniture collision, nearest seated agent
+    ├── office_camera.gd         # Smooth orbit/pan/zoom camera + [0]-[5] presets
     ├── agent_monitor.gd         # Live SubViewport screen updater (auto-aspect + PNG fallback)
     ├── wall_hub_monitor.gd      # Live central dashboard updater + sparklines
     ├── agent_animator.gd        # Procedural breathing, typing, head gaze & visor glow
@@ -112,6 +129,8 @@ godot/
   - `Screen_Claude_Main`, `Screen_Claude_Side`
   - `Screen_Wall_Hub` (at `(0.0, 1.85, -4.3)`)
 - **Avatar Animation Nodes:** `Head`, `Torso`, `Arm_L`, `Arm_R` (plus optional `Visor` emission pulsing).
+- **HR lead:** `hr_lead.glb` faces +Z with feet at the origin. Spawns at `(1.35, 0, 1.35)`, yaw `-0.18 rad`. Neutral pivots: `Torso`, `Head`, `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R`, `Shin_L`, `Shin_R`.
+- **HR actions:** `Wake` and `Coffee` are non-looping clips using `Elbow_L`, `Elbow_R` and the `Mug` prop. Keep both endpoints neutral with the mug scaled to `0.001` so stopping and completing a clip both restore the walking pose.
 
 ---
 

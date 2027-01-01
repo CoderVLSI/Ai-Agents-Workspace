@@ -1,7 +1,7 @@
-"""Assemble all 8 modular GLBs into one master Blender scene, apply live screen PNGs, and render beauty shots.
+"""Assemble all 9 modular GLBs into one master Blender scene, apply live screen PNGs, and render beauty shots.
 
 Usage:
-    # Full 8-GLB assembly & 5 beauty renders:
+    # Full 9-GLB assembly & 5 beauty renders:
     /usr/bin/blender --background --factory-startup --python blender/scripts/assemble_and_render.py
 
     # Env + props quick preview while waiting on workstations/agents:
@@ -383,6 +383,11 @@ def main():
 
     # 2. Workstations & Agents
     if not args.env_only:
+        _, _, t = import_glb_under_empty(
+            os.path.join(MODELS_DIR, "hr_lead.glb"), "HRLead",
+            loc=godot_to_blender(1.35, 0, 1.35), yaw_rad=-0.18,
+        )
+        total_tris += t
         for st_key, cfg in STATIONS.items():
             ws_path = os.path.join(MODELS_DIR, cfg["workstation_glb"])
             ag_path = os.path.join(MODELS_DIR, cfg["agent_glb"])

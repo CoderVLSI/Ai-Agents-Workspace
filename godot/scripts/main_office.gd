@@ -2,7 +2,7 @@ extends Node3D
 class_name MainOffice
 
 ## Master scene controller for the AI Agents Studio.
-## Loads the 8 Blender-exported GLBs from res://assets/models/ (with clean fallbacks
+## Loads the 9 Blender-exported GLBs from res://assets/models/ (with clean fallbacks
 ## if assets are missing), positions workstations at exact docs/art_bible.md coordinates,
 ## wires live SubViewport monitors onto Screen_* meshes, binds AgentAnimator rigs,
 ## and connects BridgeClient <-> monitors, avatars, and HUD.
@@ -49,6 +49,8 @@ const HUB_SCREEN_NAME := "Screen_Wall_Hub"
 @onready var _monitors_root: Node3D = $Monitors
 @onready var _animators_root: Node3D = $Animators
 @onready var _camera: OfficeCamera = $OfficeCamera
+@onready var _lead: HRLead = $HRLead
+@onready var _floor: OfficeFloor = $OfficeFloor
 @onready var _bridge: BridgeClient = $BridgeClient
 @onready var _hud: HUDController = $HUD
 @onready var _env: WorldEnvironment = $WorldEnvironment
@@ -60,18 +62,60 @@ var _agent_monitors: Dictionary = {} # agent_id -> Array[AgentMonitor]
 var _agent_animators: Dictionary = {} # agent_id -> AgentAnimator
 var _wall_hub_monitor: WallHubMonitor
 var _screen_meshes: Dictionary = {} # exact mesh name -> MeshInstance3D
+var _visiting := false
 
 
 func _ready() -> void:
 	_configure_environment_for_renderer()
 	_load_environment_models()
 	_load_workstations_and_agents()
+	_lead.bind_model(_load_glb("hr_lead.glb", "HRLeadModel"))
+	_camera.follow_target = _lead
 	_bind_screens()
 	_connect_signals()
 
-	print("[MainOffice] Loaded %d/8 GLBs | Mapped %d/7 screens | Bound %d/3 avatars" % [
+	print("[MainOffice] Loaded %d/9 GLBs | Mapped %d/7 screens | Bound %d/3 avatars" % [
 		_loaded_glbs, _mapped_screens, _bound_avatars
 	])
+
+
+func _physics_process(delta: float) -> void:
+	_lead.walk(_camera.walk_direction(), delta)
+	if _camera.get_active_preset() == "walk":
+		_hud.set_nearby_agent(_floor.nearby_agent(_lead.global_position))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _camera.is_editing():
+		return
+	var wake := event.is_action_pressed("hr_wake", false, true)
+	if wake or event.is_action_pressed("hr_coffee", false, true):
+		if _camera.get_active_preset() != "walk":
+			_camera.apply_preset("walk")
+		_lead.play_action(&"Wake" if wake else &"Coffee")
+		return
+	var inspect := event.is_action_pressed("inspect_nearby")
+	if _visiting and (inspect or event.is_action_pressed("ui_cancel")):
+		_camera.apply_preset("walk")
+	elif inspect and _camera.get_active_preset() == "walk":
+		var agent := _floor.nearby_agent(_lead.global_position)
+		if not agent.is_empty():
+			_visiting = true
+			_camera.apply_preset(agent)
+			_hud.set_inspector_open(true)
+
+
+func _on_preset_changed(id: String) -> void:
+	_lead.stop_action()
+	if id != "custom":
+		# Never put the player between a desk/hub camera and its screens.
+		_lead.visible = id in ["overview", "walk"]
+	if id not in DESK_SPECS and id != "custom":
+		if _visiting or id == "walk":
+			_hud.set_inspector_open(false)
+		_visiting = false
+	_hud.set_active_preset(id, _visiting)
+	_hud.set_nearby_agent(_floor.nearby_agent(_lead.global_position) if id == "walk" else "")
 
 
 func _configure_environment_for_renderer() -> void:
@@ -87,6 +131,7 @@ func _load_environment_models() -> void:
 	var env_node := _load_glb("office_env.glb", "OfficeEnv")
 	if env_node:
 		_scene_root.add_child(env_node)
+		_camera.register_cutaway_walls(env_node)
 		_register_screens_in(env_node)
 	else:
 		_spawn_env_placeholder()
@@ -105,6 +150,7 @@ func _load_workstations_and_agents() -> void:
 		anchor.position = spec["pos"]
 		anchor.rotation.y = spec["yaw"]
 		_scene_root.add_child(anchor)
+		_floor.add_station(id, anchor, spec["agent_offset"])
 
 		var ws_file := "workstation_%s.glb" % id
 		var ws_node := _load_glb(ws_file, "Workstation_" + id.capitalize())
@@ -179,6 +225,7 @@ func _connect_signals() -> void:
 		_on_connection_changed(init_src, init_src == "http" or init_src == "file")
 		_on_status_updated(_bridge.get_agents(), {"source": init_src})
 	if _hud:
+		_hud.inspector_opened.connect(_lead.stop_action)
 		_hud.focus_requested.connect(func(pid: String):
 			if _camera:
 				_camera.apply_preset(pid)
@@ -189,10 +236,7 @@ func _connect_signals() -> void:
 		)
 		_hud.screen_fallback_toggled.connect(_on_screen_fallback_toggled)
 	if _camera:
-		_camera.preset_changed.connect(func(pid: String):
-			if _hud:
-				_hud.set_active_preset(pid)
-		)
+		_camera.preset_changed.connect(_on_preset_changed)
 
 
 func _on_status_updated(agents: Dictionary, meta: Dictionary) -> void:

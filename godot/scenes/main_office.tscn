@@ -1,9 +1,15 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/main_office.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/office_camera.gd" id="2_cam"]
 [ext_resource type="Script" path="res://scripts/bridge_client.gd" id="3_bridge"]
 [ext_resource type="Script" path="res://scripts/hud_controller.gd" id="4_hud"]
+[ext_resource type="Script" path="res://scripts/hr_lead.gd" id="5_lead"]
+[ext_resource type="Script" path="res://scripts/office_floor.gd" id="6_floor"]
+
+[sub_resource type="CapsuleShape3D" id="Shape_lead"]
+radius = 0.32
+height = 1.76
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_studio"]
 sky_top_color = Color(0.62, 0.65, 0.7, 1)
@@ -97,6 +103,19 @@ fov = 48.0
 script = ExtResource("2_cam")
 
 [node name="SceneRoot" type="Node3D" parent="."]
+
+[node name="OfficeFloor" type="StaticBody3D" parent="."]
+script = ExtResource("6_floor")
+
+[node name="HRLead" type="CharacterBody3D" parent="."]
+position = Vector3(1.35, 0, 1.35)
+motion_mode = 1
+axis_lock_linear_y = true
+script = ExtResource("5_lead")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HRLead"]
+position = Vector3(0, 0.88, 0)
+shape = SubResource("Shape_lead")
 
 [node name="Monitors" type="Node3D" parent="."]
 
